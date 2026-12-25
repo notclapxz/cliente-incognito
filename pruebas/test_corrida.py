@@ -1,6 +1,7 @@
 """De la visita al informe, con un asistente y una IA de mentira."""
 
 import json
+import shutil
 import sqlite3
 from collections.abc import Sequence
 from pathlib import Path
@@ -215,7 +216,10 @@ nunca = "decir hola"
         ),
     ],
 )
-def test_lo_mal_escrito_sale_con_3(tmp_path: Path, capsys: pytest.CaptureFixture[str], texto: str, dice: str) -> None:
+def test_lo_mal_escrito_sale_con_3(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], texto: str, dice: str
+) -> None:
+    monkeypatch.setattr(shutil, "which", lambda _: "/bin/claude")  # quien corre las pruebas puede no tenerlo
     archivo = tmp_path / "negocio.toml"
     archivo.write_text(texto)
     assert orden.main(["visitar", str(archivo), "--informe", str(tmp_path / "i.html")]) == 3
