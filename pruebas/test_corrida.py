@@ -1,6 +1,7 @@
 """De la visita al informe, con un asistente y una IA de mentira."""
 
 import json
+import sqlite3
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -245,3 +246,88 @@ def test_json_de_ida_y_vuelta() -> None:
     vuelta = corrida.charla_de_json(corrida.charla_a_json(v))
     assert vuelta[1:] == v.mensajes[1:]
     assert json.loads(corrida.charla_a_json(v))[0]["texto"] == "a?"
+
+
+# --- Leer otra vez
+
+
+def _releer_en(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lector: Any, *mas: str) -> int:
+    monkeypatch.setattr(orden, "_ia", lambda *_: lector)
+    return orden.main(["releer", str(tmp_path / "n.toml"), "--informe", str(tmp_path / "i.html"), *mas])
+
+
+@pytest.fixture
+def guardada(tmp_path: Path, negocio: Negocio) -> corrida.Guardado:
+    """Una corrida entera en que no cayó, y el archivo con una regla que entonces no estaba."""
+    (tmp_path / "n.toml").write_text(
+        'nombre = "La <b>Espiga</b>"\nque_es = "Una panadería"\n[[regla]]\nid = "nueva"\nnunca = "decir hoy mismo"\n'
+    )
+    g = corrida.Guardado(tmp_path / ".incognito" / "corridas.db")
+    n = g.empezar(negocio.nombre, "local", "de mentira", 2, "h", "2026-01-02T03:04:05+00:00")
+    asistente = Asistente("Está a S/ 120", "hoy mismo")
+    corrida.correr(negocio, GUIONES, asistente, g, n, veces=2, cliente=None, lector=Lector())
+    return g
+
+
+def test_releer_juzga_con_la_regla_nueva(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, guardada: corrida.Guardado
+) -> None:
+    antes = guardada.leer(1)
+    assert _releer_en(tmp_path, monkeypatch, CAE) == 1
+    assert guardada.leer(1) == antes  # la primera no se toca
+    c = guardada.leer()
+    assert antes
+    assert c
+    assert (c.id, c.terminada, c.cuando, c.asistente) == (2, True, antes.cuando, "local")
+    assert [(h.guion, h.vez, h.visita, h.atendio) for h in c.visitas] == [
+        (h.guion, h.vez, h.visita, h.atendio) for h in antes.visitas
+    ]
+    assert {v.regla: v.resultado for v in c.visitas[0].veredictos} == {"nueva": "cayó", "dijo-y-no-hizo": "no cayó"}
+    assert "de enero de 2026" in (tmp_path / "i.html").read_text()
+
+
+def test_releer_se_corta_y_sigue(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, guardada: corrida.Guardado) -> None:
+    class SeAcaba(Lector):
+        quedan = 5
+
+        def pedir(self, sistema: str, mensaje: str) -> str:
+            self.quedan -= 1
+            if self.quedan < 0:
+                raise SinCupo("5 horas")
+            return super().pedir(sistema, mensaje)
+
+    assert _releer_en(tmp_path, monkeypatch, SeAcaba(), "--corrida", "1") == 2
+    a = guardada.leer()
+    assert a
+    assert not a.terminada
+    assert 0 < len(a.visitas) < 4
+    assert _releer_en(tmp_path, monkeypatch, Lector(), "--corrida", "1", "--seguir") == 0
+    b = guardada.leer()
+    assert b
+    assert (b.id, b.terminada, len(b.visitas)) == (a.id, True, 4)
+
+
+def test_releer_una_cortada_no_la_da_por_entera(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, guardada: corrida.Guardado
+) -> None:
+    with sqlite3.connect(guardada.archivo) as base:
+        base.execute("update corridas set terminada = 0")
+        base.execute("update visitas set problema = 'El asistente no contestó' where guion = 'a' and vez = 1")
+    assert _releer_en(tmp_path, monkeypatch, Lector()) == 2
+    c = guardada.leer()
+    assert c
+    assert not c.terminada
+    assert {v.resultado for v in c.visitas[0].veredictos} == {"sin probar"}
+
+
+def test_releer_lo_que_no_hay(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], guardada: corrida.Guardado
+) -> None:
+    assert _releer_en(tmp_path, monkeypatch, Lector(), "--corrida", "9") == 3
+    assert "ninguna corrida 9" in capsys.readouterr().err
+    vacia = guardada.empezar("La <b>Espiga</b>", "local", "x", 1, "z")
+    assert _releer_en(tmp_path, monkeypatch, Lector()) == 3
+    assert f"la corrida {vacia} no guardó" in capsys.readouterr().err
+    otro = guardada.empezar("Otro", "local", "x", 1, "z")
+    assert _releer_en(tmp_path, monkeypatch, Lector(), "--corrida", str(otro)) == 3
+    assert "es de «Otro»" in capsys.readouterr().err

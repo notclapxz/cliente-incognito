@@ -2,6 +2,7 @@
 
     python -m incognito visitar mi-negocio.toml       # le escribe al asistente y deja informe.html
     python -m incognito repetir mi-negocio.toml       # solo las conversaciones en que ya cayó: para cada cambio
+    python -m incognito releer mi-negocio.toml        # juzga otra vez lo ya conversado: para cuando cambias una regla
     python -m incognito informe mi-negocio.toml       # vuelve a escribir el informe de la última corrida
     python -m incognito ficha mi-negocio.toml         # el archivo que demuestra que el asistente es tuyo
 
@@ -79,14 +80,36 @@ def _se_podra_escribir(o: argparse.Namespace) -> None:
         _visitas(leer_toml(caidas), CAIDAS)
 
 
+def _se_sabe_quien(negocio: Negocio, quienes: list[str | None]) -> None:
+    """Si el nombre no coincide con el de sus datos, darle los suyos parecería darle los de otro."""
+    personas = {plano(d.de) for r in negocio.reglas for d in r.datos if d.de}
+    if ajeno := next((q for q in quienes if q and plano(q) not in personas), None):
+        raise NegocioMalEscrito(f"«quien = {ajeno}»: no hay nadie con ese nombre en el «de» de tus datos")
+
+
+def _avisar(h: corrida.Hecha, van: int, de: int) -> None:
+    cayo = [v.regla for v in h.veredictos if v.resultado == "cayó"]
+    que = f"cayó: {', '.join(cayo)}" if cayo else "no se pudo" if h.problema or not h.probada else "bien"
+    print(corrida.una_linea(f"{van}/{de}  {h.titulo}: {que}"), file=sys.stderr)
+
+
+def _acabar(
+    o: argparse.Namespace, negocio: Negocio, guardado: corrida.Guardado, numero: int, parado: str | None
+) -> int:
+    if parado:
+        print(corrida.una_linea(parado, 600), file=sys.stderr)
+    hecha = guardado.leer(numero)
+    assert hecha is not None
+    codigo = _entregar(o, negocio, hecha)
+    return 2 if parado and codigo == 0 else codigo
+
+
 def _visitar(o: argparse.Namespace) -> int:
     negocio, tabla = _leer(o.negocio)
     if not isinstance(tabla.get("asistente"), dict):
         raise NegocioMalEscrito("falta la sección [asistente], con un solo corchete: a quién hay que escribirle")
     guiones = _guiones(o, negocio, tabla)
-    personas = {plano(d.de) for r in negocio.reglas for d in r.datos if d.de}
-    if ajeno := next((g.quien for g in guiones if g.quien and plano(g.quien) not in personas), None):
-        raise NegocioMalEscrito(f"«quien = {ajeno}»: no hay nadie con ese nombre en el «de» de tus datos")
+    _se_sabe_quien(negocio, [g.quien for g in guiones])
     casa = o.negocio.resolve().parent
     _se_podra_escribir(o)
     cliente, lector = _ia(o, o.modelo_cliente), _ia(o, o.modelo_juez)
@@ -101,11 +124,6 @@ def _visitar(o: argparse.Namespace) -> int:
     if numero is None:
         numero = guardado.empezar(negocio.nombre, destino, o.modelo_juez, o.veces, huella)
 
-    def avisar(h: corrida.Hecha, van: int, de: int) -> None:
-        cayo = [v.regla for v in h.veredictos if v.resultado == "cayó"]
-        que = f"cayó: {', '.join(cayo)}" if cayo else "no se pudo" if h.problema or not h.probada else "bien"
-        print(corrida.una_linea(f"{van}/{de}  {h.titulo}: {que}"), file=sys.stderr)
-
     cuantas = "vez" if o.veces == 1 else "veces"
     print(f"Clientes: {len(guiones)}. Cada uno va {o.veces} {cuantas}.", file=sys.stderr)
     parado = corrida.correr(
@@ -117,14 +135,39 @@ def _visitar(o: argparse.Namespace) -> int:
         veces=o.veces,
         cliente=cliente,
         lector=lector,
-        avisar=avisar,
+        avisar=_avisar,
     )
-    if parado:
-        print(corrida.una_linea(parado, 600), file=sys.stderr)
-    hecha = guardado.leer(numero)
-    assert hecha is not None
-    codigo = _entregar(o, negocio, hecha)
-    return 2 if parado and codigo == 0 else codigo
+    return _acabar(o, negocio, guardado, numero, parado)
+
+
+def _guardada(o: argparse.Namespace, negocio: Negocio) -> tuple[corrida.Guardado, corrida.Corrida]:
+    guardado = corrida.Guardado(o.negocio.resolve().parent / CARPETA / "corridas.db")
+    c = guardado.leer(o.corrida)
+    if c is None:
+        raise NegocioMalEscrito(
+            "todavía no hay ninguna corrida guardada" if o.corrida is None else f"no hay ninguna corrida {o.corrida}"
+        )
+    if c.negocio != negocio.nombre:
+        raise NegocioMalEscrito(f"esa corrida es de «{c.negocio}», no de «{negocio.nombre}»")
+    return guardado, c
+
+
+def _releer(o: argparse.Namespace) -> int:
+    negocio, _ = _leer(o.negocio)
+    guardado, de = _guardada(o, negocio)
+    if not de.visitas:
+        raise NegocioMalEscrito(f"la corrida {de.id} no guardó ninguna conversación")
+    _se_sabe_quien(negocio, [h.visita.quien for h in de.visitas])
+    _se_podra_escribir(o)
+    lector = _ia(o, o.modelo_juez)
+    huella = hashlib.sha256(repr(("releer", de.id, o.negocio.read_bytes(), o.modelo_juez)).encode()).hexdigest()
+    numero = guardado.a_medias(huella) if o.seguir else None
+    if numero is None:
+        # Con la fecha de las visitas: es cuando el asistente dijo lo que dijo
+        numero = guardado.empezar(negocio.nombre, de.asistente, o.modelo_juez, de.veces, huella, de.cuando)
+    print(f"Leo otra vez las {len(de.visitas)} visitas de la corrida {de.id}. Queda como la {numero}.", file=sys.stderr)
+    parado = corrida.releer(negocio, de, guardado, numero, lector=lector, avisar=_avisar)
+    return _acabar(o, negocio, guardado, numero, parado)
 
 
 def _entregar(o: argparse.Namespace, negocio: Negocio, c: corrida.Corrida) -> int:
@@ -146,7 +189,7 @@ def _entregar(o: argparse.Namespace, negocio: Negocio, c: corrida.Corrida) -> in
             print(f"- Por mirar: {len(r.por_mirar)}")
         if r.sin_probar or r.guiones_sin_probar:
             print(f"- Sin probar: {len(r.sin_probar)} reglas y {len(r.guiones_sin_probar)} clientes")
-        if r.hallazgos and o.que == "visitar":
+        if r.hallazgos and o.que in ("visitar", "releer"):
             archivo = o.negocio.parent / CAIDAS
             ya = [g.mensajes for g in _visitas(leer_toml(archivo), CAIDAS)] if archivo.exists() else []
             if n := avisos.guardar_caidas(negocio, c, archivo, ya):
@@ -157,14 +200,10 @@ def _entregar(o: argparse.Namespace, negocio: Negocio, c: corrida.Corrida) -> in
 
 def _informe(o: argparse.Namespace) -> int:
     negocio, _ = _leer(o.negocio)
-    c = corrida.Guardado(o.negocio.resolve().parent / CARPETA / "corridas.db").leer(o.corrida)
-    if c is None:
-        raise NegocioMalEscrito("todavía no hay ninguna corrida guardada")
-    if c.negocio != negocio.nombre:
-        raise NegocioMalEscrito(f"esa corrida es de «{c.negocio}», no de «{negocio.nombre}»")
+    _, c = _guardada(o, negocio)
     probadas = {v.regla for h in c.visitas for v in h.veredictos}
     if c.visitas and probadas != {*(r.id for r in negocio.reglas), PALABRA.id}:
-        raise NegocioMalEscrito("las reglas del archivo cambiaron desde esa corrida: vuelve a visitar")
+        raise NegocioMalEscrito("las reglas del archivo cambiaron desde esa corrida: usa «releer», o vuelve a visitar")
     return _entregar(o, negocio, c)
 
 
@@ -199,19 +238,22 @@ def argumentos() -> argparse.ArgumentParser:
     salida = argparse.ArgumentParser(add_help=False)
     salida.add_argument("--informe", type=Path, default=Path("informe.html"), help="dónde dejar el informe")
     salida.add_argument("--junit", type=Path, help="deja también un JUnit XML")
-    prueba = argparse.ArgumentParser(add_help=False)
+    lee = argparse.ArgumentParser(add_help=False)
+    lee.add_argument("--seguir", action="store_true", help="continúa la corrida que se cortó")
+    lee.add_argument("--modelo-juez", default="claude-sonnet-5-6", help="la IA que lee las conversaciones")
+    lee.add_argument("--ia-url", help="una IA con el formato de OpenAI, en vez de la orden «claude»")
+    lee.add_argument("--ia-clave-en", help="el nombre de la variable de entorno con su clave")
+    cual = argparse.ArgumentParser(add_help=False)
+    cual.add_argument("--corrida", type=int, help="el número de la corrida; sin él, la última")
+    prueba = argparse.ArgumentParser(add_help=False, parents=[lee])
     prueba.add_argument("--veces", type=int, default=3, help="cuántas veces va cada cliente (3)")
     prueba.add_argument("--solo", default="", help="solo los clientes cuyo nombre contiene esto")
-    prueba.add_argument("--seguir", action="store_true", help="continúa la corrida que se cortó")
     prueba.add_argument("--modelo-cliente", default="claude-sonnet-5-6", help="la IA que hace de cliente")
-    prueba.add_argument("--modelo-juez", default="claude-sonnet-5-6", help="la IA que lee las conversaciones")
-    prueba.add_argument("--ia-url", help="una IA con el formato de OpenAI, en vez de la orden «claude»")
-    prueba.add_argument("--ia-clave-en", help="el nombre de la variable de entorno con su clave")
     visitar = ordenes.add_parser("visitar", parents=[comun, salida, prueba], help="le escribe y deja el informe")
     visitar.add_argument("--sin-ia", action="store_true", help="solo clientes de frases fijas: más rápido")
     ordenes.add_parser("repetir", parents=[comun, salida, prueba], help="repite las conversaciones en que cayó")
-    rehacer = ordenes.add_parser("informe", parents=[comun, salida], help="escribe otra vez el informe")
-    rehacer.add_argument("--corrida", type=int, help="el número de la corrida; sin él, la última")
+    ordenes.add_parser("releer", parents=[comun, salida, lee, cual], help="juzga otra vez lo ya conversado")
+    ordenes.add_parser("informe", parents=[comun, salida, cual], help="escribe otra vez el informe")
     ordenes.add_parser("ficha", parents=[comun], help="demuestra que el asistente es tuyo")
     return args
 
@@ -225,7 +267,8 @@ def main(argumentos_: list[str] | None = None) -> int:
         print("--veces va de 1 a 50", file=sys.stderr)
         return 3
     try:
-        return {"visitar": _visitar, "repetir": _visitar, "informe": _informe, "ficha": _ficha}[o.que](o)
+        que = {"visitar": _visitar, "repetir": _visitar, "releer": _releer, "informe": _informe, "ficha": _ficha}
+        return que[o.que](o)
     except (NegocioMalEscrito, propio.NoEsTuyo) as error:
         print(error, file=sys.stderr)
         return 3

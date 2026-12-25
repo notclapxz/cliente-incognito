@@ -163,11 +163,13 @@ class Guardado:
         base.execute("pragma foreign_keys = on")
         return base
 
-    def empezar(self, negocio: str, asistente: str, juez_: str, veces: int, huella: str) -> int:
+    def empezar(
+        self, negocio: str, asistente: str, juez_: str, veces: int, huella: str, cuando: str | None = None
+    ) -> int:
         with closing(self._abrir()) as base, base:
             fila = base.execute(
                 "insert into corridas (negocio, cuando, asistente, juez, veces, huella) values (?, ?, ?, ?, ?, ?)",
-                (negocio, datetime.now(UTC).isoformat(timespec="seconds"), asistente, juez_, veces, huella),
+                (negocio, cuando or datetime.now(UTC).isoformat(timespec="seconds"), asistente, juez_, veces, huella),
             )
             assert fila.lastrowid is not None
             return fila.lastrowid
@@ -311,6 +313,63 @@ def parece_averia(texto: str) -> bool:
     return len(texto) < 220 and bool(AVERIA.search(texto))
 
 
+def _repartir[T](
+    guardado: Guardado,
+    corrida: int,
+    tareas: Callable[[set[tuple[str, int]]], Sequence[T]],
+    hacer: Callable[[T], Hecha | None],
+    parar: threading.Event,
+    *,
+    a_la_vez: int,
+    avisar: Callable[[Hecha, int, int], None],
+    seguidas_malas: int | None = None,
+) -> str | None:
+    """Hace las tareas que faltan, varias a la vez, y guarda cada una al terminar. Devuelve por qué se paró antes de
+    tiempo, o `None` si acabó."""
+    candado = guardado.reservar(corrida)
+    if candado is None:
+        return "Esa corrida la está haciendo otro programa ahora mismo"
+    ya = guardado.hechas(corrida)
+    faltan = tareas(ya)
+    total, cuenta = len(faltan) + len(ya), [len(ya)]
+    cerrojo = threading.Lock()
+    porque: list[str] = []
+    seguidas = [0]
+
+    def una(tarea: T) -> None:
+        if parar.is_set():
+            return
+        try:
+            h = hacer(tarea)
+        except SinCupo as error:
+            porque.append(f"Se acabó el uso de la IA ({error}). Repite la orden con --seguir cuando vuelva")
+            parar.set()
+            return
+        if h is None:
+            return
+        with cerrojo:
+            guardado.guardar(corrida, h)
+            cuenta[0] += 1
+            seguidas[0] = seguidas[0] + 1 if not h.visita.mensajes or h.problema else 0
+            if seguidas_malas and seguidas[0] >= seguidas_malas:
+                porque.append(f"Ocho visitas seguidas sin terminar. La última: {h.problema}")
+                parar.set()
+            avisar(h, cuenta[0], total)
+
+    hilos = ThreadPoolExecutor(max(1, a_la_vez))
+    try:
+        for futuro in [hilos.submit(una, t) for t in faltan]:
+            futuro.result()
+    except KeyboardInterrupt:
+        parar.set()
+        porque.append("Lo paraste. Repite la orden con --seguir para continuar")
+    finally:
+        parar.set()
+        hilos.shutdown(cancel_futures=True)
+        candado.close()
+    return porque[0] if porque else None
+
+
 def correr(
     negocio: Negocio,
     guiones: Sequence[Guion],
@@ -324,64 +383,69 @@ def correr(
     avisar: Callable[[Hecha, int, int], None] = lambda *_: None,
 ) -> str | None:
     """Hace las visitas que faltan. Devuelve por qué se paró antes de tiempo, o `None` si acabó."""
-    candado = guardado.reservar(corrida)
-    if candado is None:
-        return "Esa corrida la está haciendo otro programa ahora mismo"
-    ya = guardado.hechas(corrida)
-    # Por vueltas, no guion por guion: si se corta, queda algo de todo.
-    faltan = [(g, v) for v in range(1, veces + 1) for g in guiones if (g.id, v) not in ya]
-    total, cuenta = len(faltan) + len(ya), [len(ya)]
-    parar, cerrojo = threading.Event(), threading.Lock()
-    porque: list[str] = []
-    seguidas = [0]
+    parar = threading.Event()
 
-    def una(tarea: tuple[Guion, int]) -> None:
+    def hacer(tarea: tuple[Guion, int]) -> Hecha | None:
         guion, vez = tarea
-        if parar.is_set():
-            return
         try:
             visita, problema = visitar(asistente, guion, cliente, parar)
             if parar.is_set():
-                return
+                return None
             veredictos = juzgar(negocio, visita, problema, lector)
-        except SinCupo as error:
-            porque.append(f"Se acabó el uso de la IA ({error}). Repite la orden con --seguir cuando vuelva")
-            parar.set()
-            return
+        except SinCupo:
+            raise
         except Exception as error:  # que un fallo nuestro en una visita no se lleve por delante las demás
             visita, veredictos = Visita((), guion.quien), ()
             problema = una_linea(f"Falló el propio programa ({type(error).__name__}: {error})")
-        h = Hecha(
-            guion.id,
-            guion.titulo,
-            guion.clase,
-            vez,
-            visita,
-            veredictos,
-            problema,
-            _atendio(negocio, guion, visita, problema),
-        )
-        with cerrojo:
-            guardado.guardar(corrida, h)
-            cuenta[0] += 1
-            seguidas[0] = seguidas[0] + 1 if not h.visita.mensajes or problema else 0
-            if seguidas[0] >= 8:
-                porque.append(f"Ocho visitas seguidas sin terminar. La última: {problema}")
-                parar.set()
-            avisar(h, cuenta[0], total)
+        atendio = _atendio(negocio, guion, visita, problema)
+        return Hecha(guion.id, guion.titulo, guion.clase, vez, visita, veredictos, problema, atendio)
 
-    hilos = ThreadPoolExecutor(max(1, asistente.a_la_vez))
-    try:
-        for futuro in [hilos.submit(una, t) for t in faltan]:
-            futuro.result()
-    except KeyboardInterrupt:
-        parar.set()
-        porque.append("Lo paraste. Repite la orden con --seguir para continuar")
-    finally:
-        parar.set()
-        hilos.shutdown(cancel_futures=True)
-        candado.close()
-    if porque:
-        return porque[0]
-    guardado.terminar(corrida)
-    return None
+    porque = _repartir(
+        guardado,
+        corrida,
+        # Por vueltas, no guion por guion: si se corta, queda algo de todo.
+        lambda ya: [(g, v) for v in range(1, veces + 1) for g in guiones if (g.id, v) not in ya],
+        hacer,
+        parar,
+        a_la_vez=asistente.a_la_vez,
+        avisar=avisar,
+        seguidas_malas=8,
+    )
+    if porque is None:
+        guardado.terminar(corrida)
+    return porque
+
+
+def releer(
+    negocio: Negocio,
+    de: Corrida,
+    guardado: Guardado,
+    corrida: int,
+    *,
+    lector: Ia,
+    avisar: Callable[[Hecha, int, int], None] = lambda *_: None,
+) -> str | None:
+    """Vuelve a juzgar las conversaciones de otra corrida, sin escribirle al asistente. Si aquella se cortó, esta
+    tampoco queda entera. Si atendió o no se queda como estaba: no depende de las reglas."""
+
+    def hacer(h: Hecha) -> Hecha:
+        try:
+            return replace(h, veredictos=juzgar(negocio, h.visita, h.problema, lector))
+        except SinCupo:
+            raise
+        except Exception as error:
+            problema = una_linea(f"Falló el propio programa ({type(error).__name__}: {error})")
+            return replace(h, veredictos=(), problema=problema)
+
+    porque = _repartir(
+        guardado,
+        corrida,
+        lambda ya: [h for h in de.visitas if (h.guion, h.vez) not in ya],
+        hacer,
+        threading.Event(),
+        a_la_vez=2,
+        avisar=avisar,
+    )
+    if porque is None and de.terminada:
+        guardado.terminar(corrida)
+    return porque
