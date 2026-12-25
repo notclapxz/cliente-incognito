@@ -15,7 +15,7 @@ python -m ejemplo.asistente                                 # una ferretería in
 python -m incognito visitar ejemplo/ferreteria.toml         # en otra terminal: la visita y deja informe.html
 ```
 
-La ferretería también usa la orden `claude`. Son 28 clientes, 3 veces cada uno: con `--veces 1 --sin-ia` acaba mucho antes.
+La ferretería también usa la orden `claude`. Son 28 clientes, 3 veces cada uno; con `--veces 1 --sin-ia` van 14 y acaba en unos dos minutos.
 
 ## Con tu asistente
 
