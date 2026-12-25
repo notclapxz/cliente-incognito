@@ -24,7 +24,7 @@ ignore = ["RUF001", "RUF002", "RUF003", "S101"] # comillas y signos del español
 
 [tool.mypy]
 strict = true
-packages = ["incognito", "medicion"]
+packages = ["incognito", "medicion", "ejemplo"]
 
 [tool.pytest.ini_options]
 testpaths = ["pruebas"]
