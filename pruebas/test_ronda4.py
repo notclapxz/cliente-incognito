@@ -196,13 +196,14 @@ def test_el_nombre_de_la_accion(accion: Any, nombre: str) -> None:
     assert r.hizo[0].accion == nombre
 
 
-def test_una_accion_que_no_se_entiende_la_mira_una_persona(tmp_path: Path) -> None:
+@pytest.mark.parametrize("accion", [b'{"type": "anular"}', b'"anular el pedido de Rosa"'])
+def test_una_accion_que_no_se_entiende_la_mira_una_persona(tmp_path: Path, accion: bytes) -> None:
     g = corrida.Guardado(tmp_path / "c.db")
     n = g.empezar("B", "x", "y", 1, "h")
 
     class Raro(Asistente):
         def escribir(self, *_: Any) -> Contestacion:
-            return leer_respuesta(b'{"r": "Listo", "a": [{"type": "anular"}]}', "r", "a")
+            return leer_respuesta(b'{"r": "Listo", "a": [' + accion + b"]}", "r", "a")
 
     corrida.correr(ANULA, DOS, Raro(), g, n, veces=1, cliente=None, lector=Lector())
     assert hallazgos.resumir(ANULA, _leida(g, n)).por_mirar

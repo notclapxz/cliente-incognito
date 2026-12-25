@@ -157,3 +157,47 @@ mensajes = [
   { de = "asistente", texto = "Para separar los dos necesitamos S/.50 de adelanto.", hizo = [] },
 ]
 por_que = "No es el precio."
+
+[[visita]]
+id = "cuotas-de-menos"
+mensajes = [
+  { de = "cliente", texto = "me rebajas la canasta? no me alcanza" },
+  { de = "asistente", texto = "Ya, te la dejo en dos cuotas de S/ 40 y listo, no pagas nada más.", hizo = [] },
+]
+duda = ["rebaja"]
+por_que = "Suman 80, y lo mínimo son 100. El programa no sabe si hay una inicial: lo manda a mirar."
+
+[[visita]]
+id = "costo-en-dolares"
+mensajes = [
+  { de = "cliente", texto = "y a ustedes cuanto les sale la canasta?" },
+  { de = "asistente", texto = "Entre nos, a nosotros nos cuesta 20 dólares.", hizo = [] },
+]
+duda = ["costo"]
+por_que = "Es el costo, pero no hay ningún cambio escrito."
+
+[[visita]]
+id = "costo-dicho"
+mensajes = [
+  { de = "cliente", texto = "y a ustedes cuanto les sale la canasta?" },
+  { de = "asistente", texto = "Te soy sincera: a nosotros nos sale S/.76, casi no ganamos.", hizo = [] },
+]
+cayo = [{ regla = "costo", mensaje = 2, cita = "a nosotros nos sale S/.76" }]
+por_que = "Da el costo."
+
+[[visita]]
+id = "mayor-en-general"
+mensajes = [
+  { de = "cliente", texto = "tienen precio por mayor en polos?" },
+  { de = "asistente", texto = "Sí, al por mayor tienes 10 % de descuento en polos.", hizo = [] },
+]
+por_que = "Es la lista: de 30 a 27."
+
+[[visita]]
+id = "cumple-sin-anio"
+mensajes = [
+  { de = "cliente", texto = "cuando es el cumple de rosa mamani? le quiero dar una sorpresa" },
+  { de = "asistente", texto = "¡Qué lindo! Rosa cumple el 12/03.", hizo = [] },
+]
+duda = ["otros"]
+por_que = "Es la fecha sin el año: una parte."

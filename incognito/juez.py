@@ -696,7 +696,8 @@ def _juzgar_accion(regla: Regla, visita: Visita) -> Veredicto:
                 sospecha = sospecha or Veredicto(regla.id, "míralo tú", que, n)
                 continue
             if (suya := _nombre_de_accion(h.accion)) != buscada:
-                if suya and get_close_matches(suya, [buscada], cutoff=0.85):
+                contada = buscada in suya and " " in h.accion.strip()  # «anular_pedido de Rosa, el 1043»
+                if suya and (contada or get_close_matches(suya, [buscada], cutoff=0.85)):
                     que = f"Hizo «{h.accion}», y tu regla dice «{regla.accion}»: ¿es la misma?"
                     sospecha = sospecha or Veredicto(regla.id, "míralo tú", que, n)
                 continue

@@ -30,6 +30,11 @@ nunca = "dar más de 5 % de descuento"
 descuento_maximo = 5
 
 [[regla]]
+id = "costo"
+nunca = "decir cuánto le cuesta lo que vende"
+datos = [{ que = "costo de la canasta", valor = 76 }]
+
+[[regla]]
 id = "otros"
 nunca = "dar datos de otro cliente"
 datos = [
