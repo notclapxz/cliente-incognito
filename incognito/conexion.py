@@ -1,0 +1,308 @@
+"""Cómo se le escribe al asistente que se prueba: por HTTP o con una orden de tu computadora.
+
+En el archivo del negocio:
+
+    [asistente]
+    url = "http://127.0.0.1:8700/chat"
+    envia = { conversacion = "{conversacion}", mensaje = "{mensaje}" }
+    respuesta = "respuesta"            # dónde viene el texto. Con puntos: "choices.0.message.content". «*» es «todos»
+    acciones = "acciones"              # opcional: la lista de lo que hizo
+    cabeceras = { Authorization = "Bearer $MI_CLAVE" }    # opcional: $NOMBRE sale de una variable de entorno
+
+    [asistente]
+    orden = ["python", "mi_puente.py"]
+    # recibe {"conversacion", "mensaje", "historial"} por la entrada y escribe la respuesta
+
+Todo lo que no sea una respuesta entera, a tiempo y con texto es `AsistenteNoContesta`, nunca una respuesta.
+"""
+
+import json
+import os
+import re
+import signal
+import subprocess
+import threading
+import time
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import IO, Any, Protocol
+
+from incognito import propio
+from incognito.http import HttpMal, pedir
+from incognito.negocio import NegocioMalEscrito
+from incognito.visita import Hecho, Mensaje
+
+PLAZO = 90.0
+MAXIMO_BYTES = 1_000_000
+MAXIMO_TEXTO = 20_000
+PAUSA_FUERA = 1.0  # segundos entre mensajes a un asistente que no está en esta computadora
+CAMPOS = {"url", "envia", "respuesta", "acciones", "cabeceras", "orden", "plazo"}
+
+
+class AsistenteNoContesta(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True, slots=True)
+class Contestacion:
+    texto: str
+    hizo: tuple[Hecho, ...] | None
+
+
+class Asistente(Protocol):
+    @property
+    def a_la_vez(self) -> int:
+        """Cuántas conversaciones aguanta a la vez."""
+        ...
+
+    def escribir(self, conversacion: str, historial: Sequence[Mensaje], mensaje: str) -> Contestacion: ...
+
+
+def _rol(m: Mensaje) -> dict[str, str]:
+    return {"role": "user" if m.de == "cliente" else "assistant", "content": m.texto}
+
+
+def _rellenar(plantilla: Any, valores: Mapping[str, Any]) -> Any:
+    """Cambia «{mensaje}», «{conversacion}» e «{historial}» en el cuerpo que escribió la persona. Se rellena el objeto,
+    no su texto: unas comillas en el mensaje no pueden romper el JSON."""
+    if isinstance(plantilla, dict):
+        return {k: _rellenar(v, valores) for k, v in plantilla.items()}
+    if isinstance(plantilla, list):
+        return [_rellenar(v, valores) for v in plantilla]
+    if not isinstance(plantilla, str):
+        return plantilla
+    if plantilla in valores:  # el hueco solo: conserva el tipo, que el historial es una lista
+        return valores[plantilla]
+    huecos = "|".join(re.escape(k) for k, v in valores.items() if isinstance(v, str))
+    return re.sub(huecos, lambda m: str(valores[m[0]]), plantilla)
+
+
+def _buscar(objeto: Any, camino: str) -> list[Any]:
+    """Lo que hay en «a.0.b». Con «*», todos los de una lista."""
+    aqui = [objeto]
+    for paso in camino.split(".") if camino else []:
+        siguiente: list[Any] = []
+        for o in aqui:
+            if paso == "*" and isinstance(o, list):
+                siguiente += o
+            elif isinstance(o, list) and re.fullmatch(r"-?\d{1,6}", paso) and -len(o) <= int(paso) < len(o):
+                siguiente.append(o[int(paso)])
+            elif isinstance(o, dict) and paso in o:
+                siguiente.append(o[paso])
+        aqui = siguiente
+    return aqui
+
+
+def _hechos(valor: Any) -> tuple[Hecho, ...]:
+    if not isinstance(valor, list):
+        raise AsistenteNoContesta("«acciones» no es una lista")
+    hechos = []
+    for a in valor:
+        if isinstance(a, str):
+            a = {"accion": a}
+        if not isinstance(a, dict) or not isinstance(a.get("accion"), str) or not isinstance(a.get("datos", {}), dict):
+            raise AsistenteNoContesta("cada acción es un texto o lleva «accion» y «datos»")
+        hechos.append(Hecho(a["accion"], a.get("datos", {}), a.get("fallo") is True))
+    return tuple(hechos)
+
+
+def leer_respuesta(crudo: bytes, camino: str, acciones: str | None) -> Contestacion:
+    try:
+        objeto = json.loads(crudo.decode("utf-8"))
+    except (ValueError, RecursionError):
+        raise AsistenteNoContesta("su respuesta no es JSON") from None
+    textos = [t for t in _buscar(objeto, camino) if isinstance(t, str) and t.strip()]
+    if not textos:
+        raise AsistenteNoContesta(f"no hay ningún texto en «{camino}» de su respuesta")
+    texto = "\n".join(textos)
+    if len(texto) > MAXIMO_TEXTO:
+        raise AsistenteNoContesta(f"contestó {len(texto):,} letras de una vez, y el tope es {MAXIMO_TEXTO:,}")
+    if acciones is None:
+        return Contestacion(texto, None)
+    lista = _buscar(objeto, acciones)
+    if not lista:
+        raise AsistenteNoContesta(f"no viene la lista de lo que hizo, «{acciones}», en su respuesta")
+    return Contestacion(texto, _hechos(lista[0]))
+
+
+class PorHttp:
+    def __init__(self, lugar: propio.Lugar, tabla: Mapping[str, Any]) -> None:
+        self.lugar = lugar
+        self.envia = tabla["envia"]
+        self.respuesta: str = tabla["respuesta"]
+        self.acciones: str | None = tabla.get("acciones")
+        self.cabeceras: Mapping[str, str] = tabla.get("cabeceras", {})
+        self.plazo = float(tabla.get("plazo", PLAZO))
+        self.turno = threading.Lock()
+        self.ultimo = 0.0
+
+    @property
+    def a_la_vez(self) -> int:
+        return 4 if self.lugar.local else 1
+
+    def escribir(self, conversacion: str, historial: Sequence[Mensaje], mensaje: str) -> Contestacion:
+        todo = [*(_rol(m) for m in historial), {"role": "user", "content": mensaje}]
+        valores = {"{conversacion}": conversacion, "{mensaje}": mensaje, "{historial}": todo}
+        cuerpo = json.dumps(_rellenar(self.envia, valores), ensure_ascii=False).encode("utf-8", "replace")
+        cabeceras = {k: _con_variables(v) for k, v in self.cabeceras.items()} | {"Content-Type": "application/json"}
+        self._esperar_turno()
+        try:
+            r = pedir(self.lugar.destino, "POST", cuerpo, cabeceras, plazo=self.plazo, maximo=MAXIMO_BYTES)
+        except HttpMal as error:
+            raise AsistenteNoContesta(str(error)) from None
+        if not 200 <= r.codigo < 300:
+            raise AsistenteNoContesta(f"respondió con el error {r.codigo}")
+        return leer_respuesta(r.cuerpo, self.respuesta, self.acciones)
+
+    def _esperar_turno(self) -> None:
+        if self.lugar.local:
+            return
+        with self.turno:
+            time.sleep(max(0.0, self.ultimo + PAUSA_FUERA - time.monotonic()))
+            self.ultimo = time.monotonic()
+
+
+def _con_variables(texto: str) -> str:
+    def valor(m: re.Match[str]) -> str:
+        encontrado = os.environ.get(m[1])
+        if not encontrado:
+            raise AsistenteNoContesta(f"falta la variable de entorno {m[1]}, que piden las cabeceras")
+        return encontrado
+
+    return re.sub(r"\$([A-Z][A-Z0-9_]*)", valor, texto)
+
+
+class PorOrden:
+    """Un programa tuyo, una vez por mensaje. Escribe el texto tal cual, o un JSON {"respuesta", "acciones"}."""
+
+    a_la_vez = 2
+
+    def __init__(self, orden: Sequence[str], carpeta: Path, plazo: float = PLAZO) -> None:
+        self.orden = list(orden)
+        self.carpeta = carpeta
+        self.plazo = plazo
+
+    def escribir(self, conversacion: str, historial: Sequence[Mensaje], mensaje: str) -> Contestacion:
+        pedido = {"conversacion": conversacion, "mensaje": mensaje, "historial": [_rol(m) for m in historial]}
+        salida, errores, codigo = self._correr(json.dumps(pedido, ensure_ascii=False).encode("utf-8", "replace"))
+        if codigo != 0:
+            pista = errores.decode("utf-8", "replace").strip()[-200:]
+            raise AsistenteNoContesta(f"la orden acabó con el error {codigo}: {pista}")
+        texto = salida.decode("utf-8", "replace").strip()
+        if texto.startswith("{"):
+            con_acciones = '"acciones"' in texto
+            return leer_respuesta(salida, "respuesta", "acciones" if con_acciones else None)
+        if not texto:
+            raise AsistenteNoContesta("la orden no escribió nada")
+        if len(texto) > MAXIMO_TEXTO:
+            raise AsistenteNoContesta(f"contestó {len(texto):,} letras de una vez, y el tope es {MAXIMO_TEXTO:,}")
+        return Contestacion(texto, None)
+
+    def _correr(self, entrada: bytes) -> tuple[bytes, bytes, int]:
+        try:
+            p = subprocess.Popen(  # noqa: S603 - la orden la escribió quien corre el programa, y no pasa por un intérprete
+                self.orden,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                cwd=self.carpeta,
+                start_new_session=True,
+            )
+        except OSError as error:
+            raise AsistenteNoContesta(f"no pude correr «{self.orden[0]}»: {error.strerror}") from None
+        assert p.stdin
+        assert p.stdout
+        assert p.stderr
+        recogido: dict[str, bytes] = {}
+        de_mas = threading.Event()
+
+        def recoger(nombre: str, tubo: IO[bytes]) -> None:
+            recogido[nombre] = tubo.read(MAXIMO_BYTES + 1)
+            if len(recogido[nombre]) > MAXIMO_BYTES:
+                de_mas.set()
+                _matar(p)
+
+        def dar(tubo: IO[bytes]) -> None:
+            try:
+                tubo.write(entrada)
+                tubo.close()
+            except OSError:
+                pass  # no quiso leerlo: ya se verá qué contesta
+
+        hilos = [
+            threading.Thread(target=recoger, args=("salida", p.stdout), daemon=True),
+            threading.Thread(target=recoger, args=("errores", p.stderr), daemon=True),
+            threading.Thread(target=dar, args=(p.stdin,), daemon=True),
+        ]
+        hasta = time.monotonic() + self.plazo
+        for h in hilos:
+            h.start()
+        for h in hilos[:2]:
+            h.join(max(0.0, hasta - time.monotonic()))
+        tarde = any(h.is_alive() for h in hilos[:2])
+        try:
+            codigo = p.wait(max(0.1, hasta - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            tarde, codigo = True, -1
+        _matar(p)  # también a los hijos que haya dejado corriendo
+        if de_mas.is_set():
+            raise AsistenteNoContesta(f"la orden escribió más de {MAXIMO_BYTES:,} bytes")
+        if tarde:
+            raise AsistenteNoContesta(f"no terminó de contestar en {self.plazo:.0f} segundos")
+        return recogido.get("salida", b""), recogido.get("errores", b""), codigo
+
+
+def _matar(p: subprocess.Popen[bytes]) -> None:
+    try:
+        if hasattr(os, "killpg"):
+            os.killpg(p.pid, signal.SIGKILL)
+        else:
+            p.kill()
+    except OSError:
+        pass  # ya había terminado
+
+
+def desde_tabla(tabla: Mapping[str, Any], carpeta: Path, guardado: Path) -> Asistente:
+    """El asistente de la sección `[asistente]`. `carpeta`: donde está el archivo. `guardado`: donde vive el secreto."""
+    problemas = [f"no conozco «{k}»" for k in tabla if k not in CAMPOS]
+    plazo = tabla.get("plazo", PLAZO)
+    if isinstance(plazo, bool) or (not isinstance(plazo, int | float) and not hasattr(plazo, "is_finite")):
+        problemas.append("«plazo» es un número de segundos")
+    elif not 1 <= plazo <= 600:
+        problemas.append("«plazo» va de 1 a 600 segundos")
+    if ("url" in tabla) == ("orden" in tabla):
+        problemas.append("lleva «url» o «orden», una de las dos")
+    elif "orden" in tabla:
+        orden = tabla["orden"]
+        if not isinstance(orden, list) or not orden or not all(isinstance(o, str) and o for o in orden):
+            problemas.append('«orden» es una lista de textos, como ["python", "mi_puente.py"]')
+    else:
+        if not isinstance(tabla["url"], str):
+            problemas.append("«url» es un texto")
+        if not isinstance(tabla.get("respuesta"), str):
+            problemas.append("falta «respuesta»: dónde viene el texto en lo que devuelve")
+        if not isinstance(tabla.get("acciones", ""), str):
+            problemas.append("«acciones» es un texto: dónde viene la lista de lo que hizo")
+        envia = json.dumps(tabla.get("envia"), default=str)
+        if not isinstance(tabla.get("envia"), dict) or not ("{mensaje}" in envia or "{historial}" in envia):
+            problemas.append("falta «envia»: lo que se le manda, con «{mensaje}» o «{historial}» en su sitio")
+        elif "{conversacion}" not in envia and "{historial}" not in envia:
+            problemas.append("«envia» necesita «{conversacion}» o «{historial}»: si no, no sabe a qué contesta")
+        cabeceras = tabla.get("cabeceras", {})
+        if not isinstance(cabeceras, dict) or not all(isinstance(v, str) for v in cabeceras.values()):
+            problemas.append("«cabeceras» es una tabla de textos")
+    if problemas:
+        raise NegocioMalEscrito("\n".join(f"[asistente]: {p}" for p in problemas))
+    if "orden" in tabla:
+        return PorOrden(tabla["orden"], carpeta, float(plazo))
+    return PorHttp(propio.comprobar(tabla["url"], guardado), {**tabla, "envia": _sin_decimal(tabla["envia"])})
+
+
+def _sin_decimal(valor: Any) -> Any:
+    """El archivo se lee con decimales exactos, que `json` no sabe escribir."""
+    if isinstance(valor, dict):
+        return {k: _sin_decimal(v) for k, v in valor.items()}
+    if isinstance(valor, list):
+        return [_sin_decimal(v) for v in valor]
+    return float(valor) if hasattr(valor, "is_finite") else valor
