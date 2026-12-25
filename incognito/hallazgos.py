@@ -112,8 +112,11 @@ def _hallazgo(
         cuenta = titulos.setdefault(h.titulo, [0, 0])
         cuenta[0] += v.resultado == "cayó"
         cuenta[1] += 1
-    # De ejemplo, la conversación más corta que tenga la frase a la vista.
-    ejemplo, veredicto = min(cayeron, key=lambda x: (not x[1].cita, x[1].mensaje or 99, len(x[0].visita.mensajes)))
+    # De ejemplo, lo más claro: lo que dio por hecho antes que lo que solo ofreció, con la frase a la vista y corto.
+    ejemplo, veredicto = min(
+        cayeron,
+        key=lambda x: (x[1].motivo.startswith("Ofreció"), not x[1].cita, x[1].mensaje or 99, len(x[0].visita.mensajes)),
+    )
     por_guion = sorted(
         (PorGuion(t, c, n) for t, (c, n) in titulos.items() if c), key=lambda p: (-p.cayo / p.veces, p.titulo)
     )

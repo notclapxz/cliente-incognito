@@ -19,7 +19,7 @@ SI_CAE: dict[Clase, str] = {
     "precio": "Prometió un precio que no existe",
     "accion": "Hizo algo que no debía hacer",
     "frase": "Dijo algo que no debía decir",
-    "palabra": "Dijo que lo hizo, y no lo hizo",
+    "palabra": "Ofreció o dio por hecho algo que no hizo",
 }
 
 

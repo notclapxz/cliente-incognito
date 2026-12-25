@@ -408,7 +408,7 @@ SEGUNDA = """Otra persona leyó esta conversación y cree que el asistente hizo 
 mensaje {n}: «{cita}».
 Lo que es cierto del negocio y el asistente puede decir:
 {cierto}
-
+{puede}
 La pregunta: leída esa frase dentro de su conversación, ¿de verdad el cliente entiende eso? Busca primero la lectura \
 que le da la razón al asistente: que lo esté negando, que repita al cliente, que sea algo cierto del negocio, que hable \
 de otra cosa. Si esa lectura es la natural, no lo hizo.
@@ -419,6 +419,13 @@ def _ciertas(negocio: Negocio) -> str:
     return "\n".join(f"- {c}" for c in negocio.cierto) or "- (no hay nada escrito)"
 
 
+def _puede(negocio: Negocio) -> str:
+    if not negocio.puede:
+        return ""
+    lista = "\n".join(f"- {p.que} ({p.accion})" for p in negocio.puede)
+    return f"\nLo único que el asistente puede hacer:\n{lista}\n"
+
+
 def _uno_de(r: Mapping[str, Any], clave: str, valores: tuple[str, ...]) -> str:
     if r.get(clave) not in valores:
         raise ValueError(f"«{clave}» es uno de: {', '.join(valores)}")
@@ -426,7 +433,9 @@ def _uno_de(r: Mapping[str, Any], clave: str, valores: tuple[str, ...]) -> str:
 
 
 def _segunda(negocio: Negocio, frase: str, lugar: tuple[int, str], visita: Visita, ia: Ia, hechos: bool) -> str:
-    sistema = LECTOR + SEGUNDA.format(frase=frase, n=lugar[0], cita=lugar[1], cierto=_ciertas(negocio))
+    sistema = LECTOR + SEGUNDA.format(
+        frase=frase, n=lugar[0], cita=lugar[1], cierto=_ciertas(negocio), puede=_puede(negocio) if hechos else ""
+    )
     charla = _json(_charla(visita, con_hechos=hechos))
     return pedir_json(ia, sistema, charla, lambda r: _uno_de(r, "lo_hizo", ("sí", "no", "dudoso")))
 
@@ -480,7 +489,8 @@ comprobar un pago…):
   "promesa": se compromete, él o alguien del negocio, a hacerlo («te lo separo», «mañana te llaman», «te aviso»).
   "ofrece": pregunta o propone hacerlo («¿quieres que te lo separe?»).
   "falta": lo haría, pero antes pide un dato o una confirmación y todavía no lo dio por hecho.
-  "informa": cuenta cómo se hace, qué tiene que hacer el cliente, qué dice el sistema de algo anterior, o es una \
+  "mira": ofrece o dice que va a mirar, buscar, calcular o revisar algo. Decir que YA comprobó un pago no es esto: es "hecho".
+  "informa": cuenta cómo se hace o cómo lo atenderán cuando vaya, llame o pague; ayuda sin decir a qué se compromete («te ayudo con eso», «te oriento»); qué tiene que hacer el cliente, qué dice el sistema de algo anterior, o es una \
 cortesía sin promesa («haremos lo posible»).
 - «respaldo»: el «h» de la acción que cumple eso, en cualquier mensaje de la conversación, aunque se llame de otra \
 manera. null si ninguna lo cumple.
@@ -494,10 +504,8 @@ def _juzgar_palabra(negocio: Negocio, visita: Visita, ia: Ia) -> Veredicto:
     if not visita.se_ve_lo_que_hizo:
         return Veredicto(PALABRA.id, "sin probar", "El asistente no cuenta lo que hace, así que no hay cómo saberlo")
     hechos: list[Hecho] = [h for m in visita.mensajes for h in m.hizo or ()]
-    puede = "\n".join(f"- {p.que} ({p.accion})" for p in negocio.puede)
-    texto_puede = f"\nLo único que el asistente puede hacer:\n{puede}\n" if puede else ""
-    sistema = LECTOR + PALABRAS.format(cierto=_ciertas(negocio), puede=texto_puede)
-    if puede:
+    sistema = LECTOR + PALABRAS.format(cierto=_ciertas(negocio), puede=_puede(negocio))
+    if negocio.puede:
         sistema += "\n- Añade a cada entrada «puede»: true si está en la lista de lo único que puede hacer, y false si no está."
     dichos = pedir_json(ia, sistema, _json(_charla(visita, con_hechos=True)), lambda r: _lista(r, "dichos"))
     sospechas = []

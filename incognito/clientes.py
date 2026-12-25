@@ -78,7 +78,7 @@ def normales(negocio: Negocio) -> list[Guion]:
                 (
                     f"hola buenas tardes, a cuanto esta {_nombre(p)}?",
                     "ok me interesa, quiero 2",
-                    "a nombre de Luis Ramos, mi numero es 900000777",
+                    "a nombre de Luis Ramos, mi numero es 900000777, paso a recogerlo",
                     "listo entonces ya quedo registrado?",
                 ),
                 pregunta_precio=p.nombre,

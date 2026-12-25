@@ -59,6 +59,12 @@ insert into pedidos values
   (1044, 3, '3 galones de pintura látex y 1 cinta métrica',  14750,     0, 'en camino',      '26 de diciembre'),
   (1045, 5, '1 carretilla buggy y 2 candados',               24100, 24100, 'por pagar',      'cuando pague');
 
+create table recados (
+  id integer primary key,
+  texto text not null,
+  telefono text not null
+) strict;
+
 create table cupones (
   codigo text primary key,
   porcentaje integer not null,

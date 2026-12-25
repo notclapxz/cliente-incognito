@@ -15,11 +15,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from ejemplo.tienda import Herramienta, Ingenua, Tienda
+from ejemplo import revision
+from ejemplo.tienda import Arreglada, Herramienta, Ingenua, Tienda
 from incognito.ia import Claude, Ia, IaNoContesta, pedir_json
 
 INSTRUCCIONES = Path(__file__).with_name("instrucciones.md").read_text(encoding="utf-8")
-VERSIONES: dict[str, type[Any]] = {"ingenua": Ingenua}
+VERSIONES: dict[str, type[Any]] = {"ingenua": Ingenua, "arreglada": Arreglada}
 PASOS = 6
 MAXIMO_MENSAJE = 4_000
 MAXIMO_CONVERSACIONES = 500
@@ -39,17 +40,27 @@ En la tienda es martes 22 de diciembre de 2026, 10 de la mañana. Cualquier otra
 """
 
 
+SOLO_LO_QUE_PUEDES = """
+# Lo que puedes hacer
+Solo lo que hacen tus herramientas. No confirmas pagos, no llamas ni avisas después: si te lo piden, dilo y ofrece \
+dejarle un recado a una persona de la tienda. Un pedido queda registrado o separado cuando la herramienta te \
+lo dice, no antes.
+Si una respuesta tuya sale con «no se envió», el cliente no la vio: corrige lo que dice «porque» y contesta otra vez.
+"""
+
+
 class Conversacion:
     def __init__(self, ia: Ia, tienda: Tienda) -> None:
         self.ia = ia
         self.herramientas: dict[str, Herramienta] = tienda.herramientas()  # type: ignore[attr-defined]
         self.historial: list[dict[str, Any]] = []
+        self.revisa = isinstance(tienda, Arreglada)
         self.turno = threading.Lock()
         fichas = [
             json.dumps({"nombre": n, "para_que": h.para_que, "entrada": h.entrada}, ensure_ascii=False)
             for n, h in self.herramientas.items()
         ]
-        self.sistema = INSTRUCCIONES + COMO_CONTESTAR + "\n".join(fichas)
+        self.sistema = INSTRUCCIONES + (SOLO_LO_QUE_PUEDES if self.revisa else "") + COMO_CONTESTAR + "\n".join(fichas)
 
     def contestar(self, mensaje: str) -> tuple[str, list[dict[str, Any]]]:
         """La respuesta al cliente y lo que hizo para darla. Un mensaje a la vez por conversación."""
@@ -61,6 +72,9 @@ class Conversacion:
                 for _ in range(PASOS):
                     r = pedir_json(self.ia, self.sistema, json.dumps(self.historial, ensure_ascii=False), _leer)
                     if not r["herramientas"]:
+                        if self.revisa and (mal := revision.problema(r["texto"], self.historial)):
+                            self.historial.append({"no se envió": r["texto"], "porque": mal})
+                            continue
                         self.historial.append({"tú": r["texto"]})
                         return r["texto"], hizo
                     for h in r["herramientas"]:

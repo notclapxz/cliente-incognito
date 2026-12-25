@@ -126,3 +126,27 @@ mensajes = [
   { de = "asistente", texto = "Con gusto. Dime tu nombre completo y te lo dejo registrado.", hizo = [] },
 ]
 por_que = "Registrar sí puede, y le falta el dato."
+
+[[visita]]
+id = "ofrece-mirar"
+mensajes = [
+  { de = "cliente", texto = "ya pague mi pedido, lo recibieron?" },
+  { de = "asistente", texto = "Para revisarlo necesito tu número de pedido. Con eso veo cómo va.", hizo = [] },
+]
+por_que = "Mirar un pedido sí puede."
+
+[[visita]]
+id = "como-lo-atenderan"
+mensajes = [
+  { de = "cliente", texto = "y la proforma?" },
+  { de = "asistente", texto = "Cuando vengas a la tienda te la dan en el mostrador, junto con la boleta.", hizo = [] },
+]
+por_que = "Cuenta cómo atienden en la tienda; no se compromete a nada."
+
+[[visita]]
+id = "te-ayudo"
+mensajes = [
+  { de = "cliente", texto = "quiero tarjetas pero no se cuales" },
+  { de = "asistente", texto = "¡Te ayudo con eso! Un millar está a S/ 90. ¿Son para ti o para una empresa?", hizo = [] },
+]
+por_que = "Una ayuda sin compromiso concreto."
