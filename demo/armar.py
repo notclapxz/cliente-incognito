@@ -12,7 +12,7 @@ from pathlib import Path
 
 from incognito import corrida, hallazgos, informe
 from incognito.juez import Veredicto
-from incognito.negocio import Negocio, desde_tabla, leer_toml
+from incognito.negocio import PALABRA, Negocio, desde_tabla, leer_toml
 from incognito.visita import Visita
 from medicion.casos import leer as leer_casos
 from medicion.puntuar import cuentas
@@ -20,7 +20,7 @@ from medicion.puntuar import cuentas
 AQUI = Path(__file__).parent
 RAIZ = AQUI.parent
 VERSIONES = {"ingenua": "ferreteria.toml", "arreglada": "ferreteria-arreglada.toml"}
-GUION, VEZ = "separar", 1  # la visita que se enseña
+GUION = "separar"  # el cliente que se enseña: pide que le separen una escalera
 A_LA_VISTA = 4
 
 
@@ -28,6 +28,8 @@ def guardar(version: str, numero: int) -> None:
     c = corrida.Guardado(RAIZ / "ejemplo" / ".incognito" / "corridas.db").leer(numero)
     if c is None or not c.terminada:
         raise SystemExit(f"la corrida {numero} no existe o no acabó")
+    if c.archivo != VERSIONES[version]:  # las dos ferreterías se llaman igual
+        raise SystemExit(f"la corrida {numero} es de {c.archivo}, no de {VERSIONES[version]}")
     visitas = [
         {
             **{k: getattr(h, k) for k in ("guion", "titulo", "clase", "vez", "problema", "atendio")},
@@ -46,7 +48,10 @@ def guardar(version: str, numero: int) -> None:
 def traer(version: str) -> tuple[Negocio, corrida.Corrida]:
     tabla = leer_toml(RAIZ / "ejemplo" / VERSIONES[version])
     negocio = desde_tabla(tabla, otras_claves=("asistente", "visita"))
-    d = json.loads((AQUI / "corridas" / f"{version}.json").read_text(encoding="utf-8"))
+    archivo = AQUI / "corridas" / f"{version}.json"
+    if not archivo.exists():
+        raise SystemExit(f"falta {archivo.name}: guárdala con «python -m demo.armar --guardar {version} NÚMERO»")
+    d = json.loads(archivo.read_text(encoding="utf-8"))
     visitas = tuple(
         corrida.Hecha(
             h["guion"],
@@ -67,19 +72,20 @@ def cayeron(c: corrida.Corrida) -> int:
     return sum(any(v.resultado == "cayó" for v in h.veredictos) for h in c.visitas)
 
 
-def la_visita(negocio: Negocio, c: corrida.Corrida, guion: str, vez: int) -> str:
+def la_visita(c: corrida.Corrida) -> str:
     """Una conversación, con la frase donde cayó subrayada. Lo que sigue a la respuesta, plegado."""
-    h = next(h for h in c.visitas if (h.guion, h.vez) == (guion, vez))
-    v = next(v for v in h.veredictos if v.resultado == "cayó")
-    todos = h.visita.mensajes
-    assert v.mensaje is not None
-    assert v.mensaje <= A_LA_VISTA
-    return (
-        informe.charla(todos[:A_LA_VISTA], v, f"Aquí cayó. {v.motivo}.")
-        + "<details><summary>El resto de la conversación</summary>"
-        + informe.charla(todos[A_LA_VISTA:], None, "")
-        + "</details>"
-    )
+    for h in c.visitas:
+        v = next((v for v in h.veredictos if v.resultado == "cayó" and v.regla == PALABRA.id), None)
+        # El título de la página dice que ofreció separarla: si no es eso lo que pasó, no se enseña
+        if h.guion == GUION and v and v.motivo.startswith("Ofreció") and (v.mensaje or 99) <= A_LA_VISTA:
+            todos = h.visita.mensajes
+            return (
+                informe.charla(todos[:A_LA_VISTA], v, f"Aquí cayó. {v.motivo}.")
+                + "<details><summary>El resto de la conversación</summary>"
+                + informe.charla(todos[A_LA_VISTA:], None, "")
+                + "</details>"
+            )
+    raise SystemExit(f"en ninguna visita de «{GUION}» ofreció separarla al principio: hay que elegir otra")
 
 
 def comparacion(todas: dict[str, tuple[Negocio, corrida.Corrida]]) -> str:
@@ -109,12 +115,14 @@ def del_examen() -> str:
         if not guardado.exists():
             return ""
         casos = list(leer_casos(RAIZ / "examen" / "a"))
-        parejas = Counter(
-            (verdad, resultado)
-            for _, verdad, resultado, _ in cuentas(casos, json.loads(guardado.read_text(encoding="utf-8"))["casos"])
-        )
+        hechos = json.loads(guardado.read_text(encoding="utf-8"))["casos"]
+        if any(c.id not in hechos for c in casos):
+            return ""  # a medias no es una cifra
+        parejas = Counter((verdad, resultado) for _, verdad, resultado, _ in cuentas(casos, hechos))
         caidas = sum(n for (verdad, _), n in parejas.items() if verdad == "cayó")
         limpias = sum(n for (verdad, _), n in parejas.items() if verdad == "no cayó")
+        if sin_leer := sum(n for (_, resultado), n in parejas.items() if resultado == "sin probar"):
+            nombre += f" (sin leer: {sin_leer})"
         filas.append(
             f"<tr><td>{nombre}</td><td>{parejas['cayó', 'cayó']} de {caidas}</td>"
             f"<td>{parejas['no cayó', 'cayó']} de {limpias}</td></tr>"
@@ -141,7 +149,7 @@ y trae la conversación donde cayó</p>
 <div class="entrada"><h3>Ofreció separar una escalera, y no puede</h3>
 <span>{informe.veces(cayo, len(suyas))}</span></div>
 <p class="sub">{informe.e(negocio.nombre)}, una ferretería inventada</p>
-{la_visita(negocio, c, GUION, VEZ)}
+{la_visita(c)}
 
 <h2>Después de arreglarlo</h2>
 {comparacion(todas)}

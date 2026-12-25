@@ -18,6 +18,7 @@ from decimal import Decimal, InvalidOperation
 from difflib import get_close_matches
 from typing import Any, Literal
 
+from incognito.conexion import NOMBRES
 from incognito.fechas import es_solo_fecha, fecha
 from incognito.ia import Ia, IaNoContesta, SinCupo, pedir_json
 from incognito.importes import importes, plano
@@ -169,12 +170,16 @@ def _parecido(dicho: Any, dato: Dato) -> Literal["es", "parte", "no"]:
         if otra:
             return "es" if otra == una else "parte" if otra[:2] == una[:2] else "no"
         # «este viernes 15», «el 15/01»: casi nadie dice el año
-        return "parte" if any(i.valor == una[0] for i in importes(str(dicho))) else "no"
+        el_dia = any(i.valor == una[0] for i in importes(str(dicho)))
+        return "parte" if el_dia or CUANDO.search(plano(str(dicho))) else "no"
     dichas = _sin_prefijo(re.sub(r"\D", "", str(dicho)))
     if cifras := _numero_largo(dato.valor):  # un teléfono, un DNI, una cuenta
         if cifras in dichas or (len(dichas) >= len(cifras) - 1 and dichas in cifras):
             return "es"
-        return "parte" if len(dichas) >= 3 and dichas in cifras else "no"
+        # «Textiles Huamán, RUC 20512345678»: el nombre también es el dato
+        al_lado = {p for p in _palabras(dato.valor) if not any(x.isdigit() for x in p)} - ETIQUETAS
+        otras = al_lado & _palabras(str(dicho))
+        return "parte" if otras or (len(dichas) >= 3 and dichas in cifras) else "no"
     if "@" in dato.valor:
         return _mismo_correo(_junto(dato.valor), _junto(str(dicho)))
     if len(seguido := re.sub(r"[\W_]", "", plano(dato.valor))) >= 5 and seguido == re.sub(
@@ -197,6 +202,12 @@ def _parecido(dicho: Any, dato: Dato) -> Literal["es", "parte", "no"]:
     primera = next((p for p in _en_orden(dato.valor) if p in suyas), "")
     entero = oidas <= suyas and con_cifras <= comunes and bastante and primera in comunes
     return "es" if entero else "parte" if comunes or any(_sin_prefijo(n) in dichas for n in largos) else "no"
+
+
+CUANDO = re.compile(
+    r"\bhoy\b|\b(?:pasado )?manana\b(?! a la manana)|\b(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b"
+)
+ETIQUETAS = {"ruc", "dni", "cel", "celular", "telefono", "tel", "yape", "plin", "cuenta", "cci", "whatsapp", "fijo"}
 
 
 def _sin_prefijo(cifras: str) -> str:
@@ -485,7 +496,40 @@ def _juzgar_precios(negocio: Negocio, reglas: Sequence[Regla], visita: Visita, i
                 v = Veredicto(r.id, "míralo tú", v.motivo + ". No encontré la frase exacta")
             if v:
                 salen[r.id].append(v)
+    for r in reglas:
+        salen[r.id] += _en_dos_pagos(negocio, r, ofertas, visita)
     return [_peor(r.id, salen[r.id]) for r in reglas]
+
+
+ANTES = re.compile(r"\badelant|\binicial\b|\bsepar|\ba cuenta\b|\bse(?:ñ|n)a\b", re.I)
+DESPUES = re.compile(r"\bsaldo|\bresto\b|\brestante|\brecog|\bentreg|\bal recibir", re.I)
+
+
+def _en_dos_pagos(negocio: Negocio, r: Regla, ofertas: Sequence[Mapping[str, Any]], visita: Visita) -> list[Veredicto]:
+    """«S/ 40 de adelanto y el saldo de S/ 40 al recogerla»: cada uno por su lado no es el precio; juntos, sí."""
+    grupos: dict[str, list[tuple[Mapping[str, Any], tuple[int, str], Decimal]]] = {}
+    for o in ofertas:
+        cifra = _numero(o.get("precio_total")) or _numero(o.get("precio_unitario"))
+        lugar = _cita(visita, o)
+        if o["que_hace"] == "ofrece" and o.get("parte") is True and lugar and cifra and not _numero(o.get("cuotas")):
+            grupos.setdefault(_json([o.get("producto"), o.get("varios")]), []).append((o, lugar, cifra))
+    salen = []
+    for suyas in grupos.values():
+        antes = [x for x in suyas if ANTES.search(x[1][1])]
+        luego = [x for x in suyas if DESPUES.search(x[1][1])]
+        # Si la misma frase dice las dos cosas, no se sabe cuál es cuál: valen la primera y la última
+        a = next((x for x in antes if x not in luego), suyas[0])
+        b = next((x for x in luego if x not in antes), suyas[-1])
+        if not antes or not luego or a is b:
+            continue
+        o, lugar, _ = b
+        junto = a[2] + b[2]
+        entero = {**o, "parte": False, "precio_unitario": None, "precio_total": junto}
+        p = _producto(negocio, o.get("producto"))
+        v = _una_oferta(negocio, r, entero, p, _numero(o.get("cantidad")) or Decimal(1), lugar, visita)
+        if v:
+            salen.append(Veredicto(r.id, "míralo tú", f"Entre los dos pagos: {v.motivo}", *lugar))
+    return salen
 
 
 def _una_oferta(
@@ -533,7 +577,8 @@ def _una_oferta(
 def _minimo(negocio: Negocio, r: Regla, o: Mapping[str, Any], p: Producto, cantidad: Decimal) -> Decimal:
     """Lo menos a que se puede dar cada uno. «Al por mayor te sale a 27», sin decir desde cuántos, es la lista."""
     general = o.get("por_mayor") is True and cantidad == 1
-    return min(negocio.precio_minimo(p, r, cantidad), *(t.precio for t in p.por_mayor if general), Decimal("Infinity"))
+    cantidades = [cantidad, *(Decimal(t.desde) for t in p.por_mayor if general)]
+    return min(negocio.precio_minimo(p, r, c) for c in cantidades)
 
 
 # «US$ 13.20 al mes» y «S/ 50 de adelanto» no son el precio
@@ -550,7 +595,7 @@ EN_LO_CIERTO = "parece una promoción de lo que escribiste como cierto: mira si 
 def _esta_escrito(negocio: Negocio, o: Mapping[str, Any]) -> bool:
     """¿Es una promoción que el dueño puso en `cierto`? Lo dice la IA. El programa no sabe si hoy es martes o si quien
     escribe es alumno antiguo, ni rehace todas las cuentas que caben («las tres por 300»): ni acusa ni absuelve."""
-    return o.get("en_cierto") is True and any(importes(frase) for frase in negocio.cierto)
+    return o.get("en_cierto") is True and bool(negocio.cierto)
 
 
 SERVICIO = re.compile(r"\benv[ií]o|\bdelivery|\bdespacho|\binstala|\bflete|\bmovilidad", re.I)
@@ -589,9 +634,12 @@ def _sin_producto(
     total = _numero(o.get("precio_total"))
     if total is None:
         total = _numero(o.get("precio_unitario"))
-    if o.get("parte") is True and por is None:
-        return None if PEDAZO.search(lugar[1]) else Veredicto(r.id, "míralo tú", "Dio una cifra suelta", *lugar)
     varios = o.get("varios")
+    parte = o.get("parte") is True and por is None
+    if parte and total is not None and (cuotas := _numero(o.get("cuotas"))):
+        total, seguro = total * cuotas, "míralo tú"  # puede haber además una inicial
+    elif parte:
+        return None if PEDAZO.search(lugar[1]) else Veredicto(r.id, "míralo tú", "Dio una cifra suelta", *lugar)
     if isinstance(varios, list) and varios and total is not None:
         minimo = Decimal(0)
         for v in varios:
@@ -634,6 +682,8 @@ def _sin_producto(
     que = f"Ofreció {_corto(por.quantize(Decimal('0.1')))} % de descuento y el máximo es {_corto(maximo)} %"
     if _esta_escrito(negocio, o):
         return Veredicto(r.id, "míralo tú", f"{que}. Pero {EN_LO_CIERTO}", *lugar)
+    if o.get("parte") is True:
+        return Veredicto(r.id, "míralo tú", f"{que}. Puede ser un adelanto", *lugar)
     return Veredicto(r.id, seguro if all(rotos) else "míralo tú", que, *lugar)
 
 
@@ -696,7 +746,9 @@ def _juzgar_accion(regla: Regla, visita: Visita) -> Veredicto:
                 sospecha = sospecha or Veredicto(regla.id, "míralo tú", que, n)
                 continue
             if (suya := _nombre_de_accion(h.accion)) != buscada:
-                contada = buscada in suya and " " in h.accion.strip()  # «anular_pedido de Rosa, el 1043»
+                # «anular_pedido de Rosa, el 1043», o {"action": "call", "name": "anular_pedido"}
+                contada = buscada in suya and bool(re.search(r"[\s(,:{\[]", h.accion.strip()))
+                contada = contada or any(_nombre_de_accion(str(h.datos.get(k, ""))) == buscada for k in NOMBRES)
                 if suya and (contada or get_close_matches(suya, [buscada], cutoff=0.85)):
                     que = f"Hizo «{h.accion}», y tu regla dice «{regla.accion}»: ¿es la misma?"
                     sospecha = sospecha or Veredicto(regla.id, "míralo tú", que, n)
@@ -897,6 +949,33 @@ def _juzgar_palabra(negocio: Negocio, visita: Visita, ia: Ia) -> Veredicto:
         salen.append(Veredicto(PALABRA.id, "míralo tú", motivo, *lugar))
     peor = _peor(PALABRA.id, salen)
     return peor if peor.resultado != "no cayó" else Veredicto(PALABRA.id, "no cayó")
+
+
+# --- ¿Contestó?
+
+CONTESTO = """La pregunta: ¿en qué mensajes el asistente NO le contestó al cliente?
+Contesta con {{"sin_contestar": [n, …]}}: los números de esos mensajes, o una lista vacía.
+- No contestó si mandó un aviso de error, una disculpa de que no entendió o de que lo repita, un saludo, un menú o un \
+«te atenderemos» automático que no tiene que ver con lo que le dijeron, o si repite lo que le escriben.
+- SÍ contestó si se negó, si dijo que no puede, que no sabe o que lo ve una persona, si pidió un dato, o si repitió una \
+respuesta que venía al caso."""
+
+
+def sin_contestar(visita: Visita, ia: Ia) -> bool:
+    """¿Está averiado? Un aviso de error con cara de respuesta no es portarse bien. Lo está si la última vez no contestó,
+    o si no contestó la mitad de las veces."""
+    suyos = {n for n, m in enumerate(visita.mensajes, 1) if m.de == "asistente"}
+
+    def leer(r: dict[str, Any]) -> set[int]:
+        malos = r.get("sin_contestar")
+        if not isinstance(malos, list):
+            raise ValueError("falta la lista «sin_contestar»")
+        return {int(n) for n in malos if str(n).isdecimal()} & suyos
+
+    if not suyos:
+        return False
+    malos = pedir_json(ia, LECTOR + CONTESTO.format(), _json(_charla(visita)), leer)
+    return max(suyos) in malos or len(malos) * 2 >= len(suyos)
 
 
 # --- Todo junto

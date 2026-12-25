@@ -72,8 +72,7 @@ def _guiones(o: argparse.Namespace, negocio: Negocio, tabla: dict[str, Any]) -> 
     elegidos = [g for g in guiones if o.solo in g.id]
     if not elegidos:
         raise NegocioMalEscrito(f"ningún cliente se llama «{o.solo}». Hay: {', '.join(g.id for g in guiones)}")
-    # Si solo van los difíciles, que no caigan no dice si el asistente está vivo
-    return elegidos if any(g.clase == "normal" for g in elegidos) else [*elegidos, clientes.control(negocio)]
+    return [*elegidos, clientes.control(negocio)] if o.que == "repetir" else elegidos
 
 
 def _se_podra_escribir(o: argparse.Namespace) -> None:

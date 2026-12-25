@@ -23,6 +23,9 @@ class Lector:
 
     def pedir(self, sistema: str, mensaje: str) -> str:
         self.vistos.append((sistema, mensaje))
+        if "sin_contestar" in sistema:
+            averia = self.respuestas.get("averia", lambda _: False)
+            return json.dumps({"sin_contestar": [m["n"] for m in json.loads(mensaje) if averia(m["texto"])]})
         for clave in ("datos", "ofertas", "frases", "dichos"):
             if f"en «{clave}»" in sistema:
                 dichas: Any = self.respuestas.get(clave, [])

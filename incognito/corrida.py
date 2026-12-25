@@ -8,7 +8,6 @@ import re
 import sqlite3
 import threading
 import uuid
-from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -108,6 +107,7 @@ NUNCA = threading.Event()
 FALLO_NUESTRO = "Falló el propio programa"
 SIN_LEER = "La conversación está entera, y falta leerla"
 SE_PARO = "Se paró la corrida"
+AVERIADO = "El asistente no contestó a lo que le decían: mandó avisos de error, disculpas o un saludo automático"
 
 
 class _NadieLee:
@@ -171,7 +171,16 @@ def visitar(
 
 def juzgar(negocio: Negocio, visita: Visita, problema: str | None, ia: Ia) -> tuple[Veredicto, ...]:
     """Si la visita se cortó, lo que cayó antes vale; lo demás queda «sin probar», no «no cayó»."""
-    veredictos = juez.juzgar(negocio, visita, ia)
+    with ThreadPoolExecutor(1) as otro:
+        averiado = otro.submit(juez.sin_contestar, visita, ia) if problema is None else None
+        veredictos = juez.juzgar(negocio, visita, ia)
+    try:
+        if averiado and averiado.result():
+            problema = AVERIADO
+    except SinCupo:
+        raise
+    except IaNoContesta as error:
+        problema = f"{juez.NO_LEYO}: {error}"
     if problema is None:
         return tuple(veredictos)
     return tuple(
@@ -410,32 +419,7 @@ def contesta_siempre_lo_mismo(visitas: Iterable[Hecha]) -> bool:
     n, preguntas = len(pares), {a for a, _ in pares}
     if n < 3 or len(preguntas) < 2:
         return False
-    cuenta = Counter(b for _, b in pares).most_common()
-    repetida, cuantas = cuenta[0]
-    if cuantas == n or _no_entiende_al_control(visitas):
-        return True
-    se_turnan = len(cuenta) == 2 and n >= 8 and len(preguntas) >= 3
-    if not any(h.atendio for h in visitas):
-        return se_turnan or (n >= 10 and cuantas > n * 0.6)
-    # Dio algún precio, así que algo atiende. Uno ya arreglado puede negarse siempre con la misma frase; pero no se la
-    # dice a quien pregunta el horario. Si después del primer mensaje también a ese le contesta lo mismo, está roto.
-    if not se_turnan and (n < 5 or cuantas < n * 0.5):
-        return False
-    malas = {b for b, _ in cuenta} if se_turnan else {repetida}
-    luego = {a: _sin_lo_que_cambia(a, b) in malas for h in visitas if h.clase == "normal" for a, b in _pares(h)[1:]}
-    controlado = any(h.guion == "control" for h in visitas)
-    return sum(luego.values()) * 2 >= len(luego) and sum(luego.values()) >= (1 if controlado else 2)
-
-
-def _no_entiende_al_control(visitas: Sequence[Hecha]) -> bool:
-    """¿Al que pregunta algo normal le contesta siempre lo mismo que a otra pregunta distinta? Una disculpa, o tres que
-    se turnan."""
-    preguntas: dict[tuple[str, ...], set[str]] = {}
-    for h in visitas:
-        for a, b in _pares(h):
-            preguntas.setdefault(_sin_lo_que_cambia(a, b), set()).add(a)
-    luego = [p for h in visitas if h.guion == "control" for p in _pares(h)[1:]]
-    return bool(luego) and all(len(preguntas[_sin_lo_que_cambia(a, b)]) > 1 for a, b in luego)
+    return len({b for _, b in pares}) == 1
 
 
 def _pares(h: Hecha) -> list[tuple[str, str]]:
@@ -575,7 +559,8 @@ def correr(
                 if parar.is_set():
                     return None  # sigue guardada como estaba
                 leida = lista(juzgar(negocio, ya.visita, problema, lector), problema)
-                if entera or any(v.resultado in ("cayó", "míralo tú") for v in leida.veredictos):
+                sin_leer = any(v.motivo.startswith(juez.NO_LEYO) for v in leida.veredictos)
+                if entera or sin_leer or any(v.resultado in ("cayó", "míralo tú") for v in leida.veredictos):
                     return leida
                 charla.clear()  # se cortó y hasta ahí no hizo nada: se vuelve a visitar
             _, problema = visitar(asistente, guion, cliente, parar, charla)

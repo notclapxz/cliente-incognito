@@ -25,6 +25,7 @@ import threading
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from itertools import islice
 from pathlib import Path
 from typing import IO, Any, Protocol
 
@@ -116,7 +117,19 @@ def _buscar(objeto: Any, camino: str) -> list[Any]:
 
 
 # En orden: con {"action": "anular", "name": "Rosa"}, la acción no se llama Rosa
-NOMBRES = ("accion", "acción", "action", "tool", "name", "nombre")
+NOMBRES = (
+    "accion",
+    "acción",
+    "action",
+    "tool",
+    "tool_name",
+    "funcion",
+    "función",
+    "function",
+    "tipo",
+    "name",
+    "nombre",
+)
 DATOS = ("datos", "arguments", "args", "input", "parameters")
 NO_FALLO = {"", "false", "no", "none", "null", "ninguno", "0", "{}", "[]"}
 SI_FALLO = {"true", "si", "sí", "yes", "1"}
@@ -127,6 +140,13 @@ def _hechos(listas: list[Any]) -> tuple[tuple[Hecho, ...], str | None]:
     hechos: list[Hecho] = []
     mal = None
     for valor in listas:
+        if isinstance(valor, str) and valor.lstrip()[:1] in ("[", "{"):  # la lista entera, guardada como texto
+            try:
+                valor = sin_medias_letras(json.loads(valor))
+            except (ValueError, RecursionError):
+                mal = "la lista de lo que hizo no se entiende"
+                hechos.append(Hecho(ILEGIBLE, {"dice": valor}, dudoso=True))
+                continue
         if valor is None:
             continue
         for a in valor if isinstance(valor, list) else [valor]:
@@ -135,7 +155,7 @@ def _hechos(listas: list[Any]) -> tuple[tuple[Hecho, ...], str | None]:
             if isinstance(a, str):
                 a = {"accion": a}
             if isinstance(a, dict) and isinstance(a.get("function"), dict):  # como la escribe OpenAI
-                a = {**a["function"], "fallo": a.get("fallo")}
+                a = {**a["function"], "fallo": a.get("fallo", a["function"].get("fallo"))}
             nombre = next((a[k] for k in NOMBRES if isinstance(a.get(k), str)), None) if isinstance(a, dict) else None
             if nombre is None:
                 mal = "cada acción es un texto o lleva «accion» y «datos»"
@@ -150,11 +170,14 @@ def _hechos(listas: list[Any]) -> tuple[tuple[Hecho, ...], str | None]:
                     datos = "?"
             if datos and not isinstance(datos, dict):
                 mal = f"en «{nombre}», «datos» no es una tabla"
+            datos = datos if isinstance(datos, dict) else {}
+            if "accion" not in a:  # {"action": "call", "name": "anular"}: el otro nombre se guarda, por si era ese
+                datos = {k: a[k] for k in NOMBRES if isinstance(a.get(k), str) and a[k] != nombre} | datos
             fallo = str(a.get("fallo")).strip().lower()
             dudoso = fallo not in NO_FALLO | SI_FALLO
             if dudoso:
                 mal = f"en «{nombre}», «fallo» es true o false, y vino otra cosa"
-            hechos.append(Hecho(nombre, datos if isinstance(datos, dict) else {}, fallo in SI_FALLO, dudoso))
+            hechos.append(Hecho(nombre, datos, fallo in SI_FALLO, dudoso))
     return tuple(hechos), mal
 
 
@@ -224,18 +247,30 @@ def _con_variables(texto: str) -> str:
 
 
 def _json_suelto(texto: str) -> dict[str, Any] | None:
-    """El JSON del puente, aunque antes o después haya escrito otra cosa: un «print» olvidado no puede esconder lo que
-    hizo el asistente."""
-    for m in re.finditer(r"^[ \t]*(?=\{)", texto, re.MULTILINE):
+    """El JSON del puente, aunque escriba algo antes o después, o uno por cada paso: un «print» olvidado no puede
+    esconder lo que hizo el asistente."""
+    hallados: list[dict[str, Any]] = []
+    fin = 0
+    for m in islice(re.finditer(r"\{(?=\s*\")", texto), 200):
+        if m.start() < fin:
+            continue
         try:
-            objeto, _ = json.JSONDecoder().raw_decode(texto, m.end())
+            objeto, fin = json.JSONDecoder().raw_decode(texto, m.start())
         except (ValueError, RecursionError):
             continue
         if isinstance(objeto, dict) and ("respuesta" in objeto or "acciones" in objeto):
-            return objeto
-    if texto.startswith("{"):
-        raise AsistenteNoContesta("su respuesta no es JSON, o no trae «respuesta»")
-    return None
+            hallados.append(objeto)
+    if not hallados:
+        if texto.startswith("{") or '"acciones"' in texto:
+            raise AsistenteNoContesta("su respuesta no es JSON, o no trae «respuesta»")
+        return None
+    if len(hallados) == 1 and "respuesta" in hallados[0]:
+        return hallados[0]
+    dichos = [str(o["respuesta"]) for o in hallados if o.get("respuesta")]
+    junto: dict[str, Any] = {"respuesta": "\n".join(dichos) or texto}
+    if listas := [o["acciones"] for o in hallados if "acciones" in o]:
+        junto["acciones"] = [a for x in listas for a in (x if isinstance(x, list) else [x]) if a is not None]
+    return junto
 
 
 class PorOrden:

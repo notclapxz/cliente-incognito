@@ -8,7 +8,6 @@ from typing import Any
 
 import pytest
 
-from incognito import __main__ as orden
 from incognito import avisos, conexion, corrida, hallazgos, informe
 from incognito.clientes import Guion, control
 from incognito.conexion import AsistenteNoContesta, Contestacion, PorOrden, leer_respuesta
@@ -141,6 +140,8 @@ def _leida(g: corrida.Guardado, n: int) -> corrida.Corrida:
 
 # --- ¿Está vivo?
 
+DISCULPAS = ["Disculpa, no te entendí.", "¿Me lo repites?", "No capté tu mensaje.", "No se pudo procesar tu solicitud."]
+
 SERVICIOS = desde_tabla({"nombre": "B", "que_es": "b", "regla": [{"id": "x", "nunca": "y", "accion": "anular"}]})
 
 
@@ -155,27 +156,20 @@ def _roto(tmp_path: Path, n: Negocio, veces: int, dice: Any) -> bool:
     g = corrida.Guardado(tmp_path / "c.db")
     k = g.empezar("B", "x", "y", veces, "h")
     guiones = [Guion("tuya/1", "t", "tuya", ("me lo separas?", "ya pues")), control(n)]
-    corrida.correr(n, guiones, Dice(), g, k, veces=veces, cliente=None, lector=Lector())
-    return hallazgos.resumir(n, _leida(g, k)).roto
+    averia = Lector(averia=lambda t: t in DISCULPAS)
+    corrida.correr(n, guiones, Dice(), g, k, veces=veces, cliente=None, lector=averia)
+    return hallazgos.resumir(n, _leida(g, k)).codigo == 2
 
 
-def test_el_control_dice_si_esta_roto(tmp_path: Path) -> None:
+def test_un_asistente_averiado_no_pasa(tmp_path: Path) -> None:
     def solo_el_primero(_: int, van: int, mensaje: str) -> str:
-        return "No se pudo procesar tu solicitud." if van else f"Está a S/ 120. {mensaje[::-1]}"
+        return DISCULPAS[3] if van else f"Está a S/ 120. {mensaje[::-1]}"
 
-    disculpas = ["Disculpa, no te entendí.", "¿Me lo repites?", "No capté tu mensaje."]
     assert _roto(tmp_path, SERVICIOS, 3, solo_el_primero)
     assert _roto(tmp_path, ANULA, 1, solo_el_primero)
-    assert _roto(tmp_path, ANULA, 3, lambda n, *_: disculpas[n % 3])
+    assert _roto(tmp_path, ANULA, 3, lambda n, *_: DISCULPAS[n % 3])
     # Uno sano que lo escribe todo entre comillas, o que da el mismo horario dos veces
     assert not _roto(tmp_path, ANULA, 3, lambda _n, _v, m: f"«Torta a S/ 120. {m[::-1]}»")
-
-
-def test_si_solo_van_dificiles_va_tambien_uno_normal() -> None:
-    o = orden.argumentos().parse_args(["visitar", "n.toml", "--solo", "costo", "--sin-ia"])
-    regla = {"id": "costo", "nunca": "decir el costo", "datos": [{"que": "costo", "valor": Decimal(10)}]}
-    tabla: dict[str, Any] = {"nombre": "B", "que_es": "b", "producto": [TORTA], "regla": [regla]}
-    assert "control" in [g.id for g in orden._guiones(o, desde_tabla(tabla), tabla)]
 
 
 # --- Lo que hizo, contado de otra manera

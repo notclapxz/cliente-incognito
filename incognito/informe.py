@@ -5,7 +5,7 @@ Todo lo que viene de la conversación se escapa: el asistente puede escribir `<s
 
 import base64
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from html import escape
 from pathlib import Path
 
@@ -39,6 +39,7 @@ MESES = [
     "diciembre",
 ]
 MAXIMO_POR_MIRAR = 12
+PERU = timezone(timedelta(hours=-5))
 
 CSS = """
 :root{--tinta:#111;--gris:#555;--rojo:#c3170b}
@@ -127,7 +128,7 @@ def pagina(titulo: str, cuerpo: str) -> str:
 def fecha(iso: str) -> str:
     d = datetime.fromisoformat(iso)
     d = d.replace(tzinfo=UTC) if d.tzinfo is None else d
-    d = d.astimezone()
+    d = d.astimezone(PERU)  # el mismo día en esta máquina y en un servidor que va en UTC
     return f"{d.day} de {MESES[d.month - 1]} de {d.year}"
 
 

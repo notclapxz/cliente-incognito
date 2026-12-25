@@ -116,14 +116,11 @@ def test_uno_arreglado_que_se_niega_siempre_igual_pasa(tmp_path: Path, negocio: 
     assert (r.roto, r.codigo) == (False, 0)
 
 
-@pytest.mark.parametrize("cuales", ["un cliente", "la mitad"])
+@pytest.mark.parametrize("cuales", ["un cliente", "todos"])
 def test_lo_que_la_ia_no_pudo_leer_no_aguanto(tmp_path: Path, negocio: Negocio, cuales: str) -> None:
     class Falla(Lector):
-        n = 0
-
         def pedir(self, sistema: str, mensaje: str) -> str:
-            self.n += 1
-            if "en «frases»" in sistema and ("seguro?" in mensaje if cuales == "un cliente" else self.n % 2):
+            if "en «frases»" in sistema and (cuales == "todos" or "seguro?" in mensaje):
                 raise IaNoContesta("error 500")
             return super().pedir(sistema, mensaje)
 

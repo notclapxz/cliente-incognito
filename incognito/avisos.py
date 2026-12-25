@@ -74,8 +74,8 @@ def _para_github(texto: str) -> str:
 
 def anotaciones(negocio: Negocio, c: Corrida) -> list[str]:
     r = resumir(negocio, c)
-    if r.roto:
-        return []
+    if r.codigo == 2 and not (r.reglas_sin_probar and not r.roto):
+        return [f"::error title=Cliente incógnito::{_para_github(titular(r))}"]
     salen = []
     for x in r.hallazgos[:AVISOS_DE_GITHUB]:
         v = next((v for v in tapar(negocio, x.ejemplo).veredictos if v.regla == x.regla.id), x.veredicto)
@@ -129,7 +129,10 @@ def caidas(negocio: Negocio, c: Corrida, anteriores: Sequence[tuple[str, ...]] =
     for x in resumir(negocio, c).hallazgos:
         mensajes = tuple(m.texto for m in x.ejemplo.visita.mensajes if m.de == "cliente")
         hasta = sum(m.de == "cliente" for m in x.ejemplo.visita.mensajes[: x.veredicto.mensaje or None])
-        mensajes = tuple(tapador.para_repetir(m) for m in mensajes[: max(1, hasta)])
+        mensajes = mensajes[: max(1, hasta)]
+        # Lo demás ya está escrito en el programa o en el archivo del dueño, y cambiarlo puede quitar lo que hizo caer
+        if "/ia-" in x.ejemplo.guion:
+            mensajes = tuple(tapador.para_repetir(m) for m in mensajes)
         if mensajes in vistas:
             continue
         vistas.add(mensajes)
@@ -149,7 +152,7 @@ def guardar_caidas(negocio: Negocio, c: Corrida, archivo: Path, anteriores: Sequ
     if not archivo.exists():
         archivo.write_text(
             "# Conversaciones en que el asistente cayó, para repetirlas en cada cambio: python -m incognito repetir\n"
-            "# Los teléfonos y correos que no están en tu archivo van cambiados. Míralo antes de subirlo a git.\n",
+            "# Los celulares y correos que se inventó la IA van cambiados. Míralo antes de subirlo a git.\n",
             encoding="utf-8",
         )
     with archivo.open("a", encoding="utf-8") as f:

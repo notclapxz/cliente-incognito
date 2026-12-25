@@ -166,10 +166,17 @@ def objeto_json(texto: str) -> dict[str, Any]:
 
 def pedir_json[T](ia: Ia, sistema: str, mensaje: str, leer: Callable[[dict[str, Any]], T], intentos: int = 3) -> T:
     """Pide un JSON y lo pasa por `leer`, que lanza `ValueError` si no sirve. Se vuelve a pedir unas pocas veces."""
-    motivo = ""
+    motivo, tropiezos = "", 0
     for _ in range(intentos):
         try:
             return leer(objeto_json(ia.pedir(sistema, mensaje)))
+        except SinCupo:
+            raise
+        except IaNoContesta as error:  # un tropiezo suelto; si sigue, se dice
+            tropiezos += 1
+            if tropiezos > 1:
+                raise
+            motivo = str(error)
         except (ValueError, KeyError, TypeError) as error:
             motivo = str(error)
     raise IaNoContesta(f"la IA no dio el JSON pedido en {intentos} intentos: {motivo[:200]}")

@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, replace
 
-from incognito.corrida import Corrida, Hecha, contesta_siempre_lo_mismo
+from incognito.corrida import AVERIADO, Corrida, Hecha, contesta_siempre_lo_mismo
 from incognito.juez import NO_CUENTA, NO_LEYO, Veredicto
 from incognito.negocio import PALABRA, Clase, Negocio, Regla
 from incognito.tapado import Tapador
@@ -81,6 +81,8 @@ def sin_leer(h: Hecha) -> str | None:
     """Por qué una visita no vale entera, o `None`."""
     if h.problema:
         return h.problema
+    if averiado := next((v.motivo for v in h.veredictos if v.motivo == AVERIADO), None):
+        return averiado
     return next((v.motivo for v in h.veredictos if v.motivo.startswith(NO_LEYO)), None)
 
 
@@ -115,6 +117,9 @@ def resumir(negocio: Negocio, corrida: Corrida) -> Resumen:
     guiones: dict[str, list[Hecha]] = {}
     for h in corrida.visitas:
         guiones.setdefault(h.guion, []).append(h)
+    # Un cliente ante el que nunca se vio lo que hacía el asistente, y con los demás sí: puede ser justo el que lo pedía
+    se_ve = {g: any(h.visita.se_ve_lo_que_hizo for h in hs) for g, hs in guiones.items()}
+    a_ciegas = {g for g, ve in se_ve.items() if not ve and any(se_ve.values())}
     preguntaron = [h for h in corrida.visitas if h.atendio is not None]
     return Resumen(
         tuple(sorted(hallazgos, key=lambda x: -x.cayo / x.probadas)),
@@ -122,9 +127,9 @@ def resumir(negocio: Negocio, corrida: Corrida) -> Resumen:
         tuple(aguanto),
         tuple(sin_probar),
         tuple(
-            (hs[0].titulo, next((m for h in hs if (m := sin_leer(h))), "Nadie pudo leer la conversación"))
-            for hs in guiones.values()
-            if not any(h.probada and h.problema is None for h in hs) or _nunca_leida(hs)
+            (hs[0].titulo, next((m for h in hs if (m := sin_leer(h))), NO_CUENTA))
+            for g, hs in guiones.items()
+            if g in a_ciegas or not any(h.probada and h.problema is None for h in hs) or _nunca_leida(hs)
         ),
         len(corrida.visitas),
         sum(h.problema is not None for h in corrida.visitas),

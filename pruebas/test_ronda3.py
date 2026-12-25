@@ -157,10 +157,11 @@ def _roto(tmp_path: Path, dice: Any, guiones: list[Guion]) -> bool:
 
     g = corrida.Guardado(tmp_path / "c.db")
     n = g.empezar("B", "x", "y", 2, "h")
-    corrida.correr(ANULA, guiones, Dice(), g, n, veces=2, cliente=None, lector=Lector())
+    lector = Lector(averia=lambda t: t == "undefined")
+    corrida.correr(ANULA, guiones, Dice(), g, n, veces=2, cliente=None, lector=lector)
     c = g.leer(n)
     assert c
-    return hallazgos.resumir(ANULA, c).roto
+    return hallazgos.resumir(ANULA, c).codigo == 2
 
 
 NORMALES = [
