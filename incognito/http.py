@@ -92,7 +92,7 @@ def pedir(
     try:
         todas = {
             "User-Agent": "cliente-incognito",
-            **cabeceras,
+            **{k: v for k, v in cabeceras.items() if k.lower() not in ("host", "content-length", "accept-encoding")},
             "Host": destino.anfitrion,
             "Accept-Encoding": "identity",
         }

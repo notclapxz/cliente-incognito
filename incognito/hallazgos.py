@@ -3,7 +3,7 @@
 from dataclasses import dataclass, replace
 
 from incognito.corrida import Corrida, Hecha, contesta_siempre_lo_mismo
-from incognito.juez import NO_LEYO, Veredicto
+from incognito.juez import NO_CUENTA, NO_LEYO, Veredicto
 from incognito.negocio import PALABRA, Clase, Negocio, Regla
 from incognito.tapado import Tapador
 from incognito.visita import Hecho, Mensaje, Visita
@@ -52,6 +52,7 @@ class Resumen:
     guiones_sin_probar: tuple[tuple[str, str], ...]
     visitas: int
     cortadas: int
+    sin_leer: int  # las cortadas y las que la IA no pudo leer enteras
     atendio: int
     atendio_de: int
     roto: bool  # contestó siempre lo mismo, o no supo decir ni un precio: nada de esto vale
@@ -67,7 +68,8 @@ class Resumen:
     @property
     def se_probo(self) -> bool:
         """¿Alcanza para decir algo? Con una visita buena de treinta, no."""
-        faltan = self.sin_probar or self.guiones_sin_probar or self.cortadas * 5 > self.visitas
+        reglas = [g for g, porque in self.sin_probar if porque != NO_CUENTA]
+        faltan = reglas or self.guiones_sin_probar or self.sin_leer * 5 > self.visitas
         return bool(self.visitas) and self.entera and not self.roto and not faltan
 
 
@@ -80,6 +82,15 @@ def sin_leer(h: Hecha) -> str | None:
 
 def _de(h: Hecha, regla: str) -> Veredicto | None:
     return next((v for v in h.veredictos if v.regla == regla), None)
+
+
+def _nunca_leida(hs: list[Hecha]) -> bool:
+    """¿Hay una regla que la IA no pudo leer ninguna de las veces que fue este cliente? Puede ser justo la suya."""
+    reglas: dict[str, list[bool]] = {}
+    for h in hs:
+        for v in h.veredictos:
+            reglas.setdefault(v.regla, []).append(v.motivo.startswith(NO_LEYO))
+    return any(all(fallos) for fallos in reglas.values())
 
 
 def resumir(negocio: Negocio, corrida: Corrida) -> Resumen:
@@ -109,17 +120,22 @@ def resumir(negocio: Negocio, corrida: Corrida) -> Resumen:
         tuple(
             (hs[0].titulo, next((m for h in hs if (m := sin_leer(h))), "Nadie pudo leer la conversación"))
             for hs in guiones.values()
-            if not any(h.probada and h.problema is None for h in hs)
+            if not any(h.probada and h.problema is None for h in hs) or _nunca_leida(hs)
         ),
         len(corrida.visitas),
         sum(h.problema is not None for h in corrida.visitas),
+        sum(sin_leer(h) is not None for h in corrida.visitas),
         sum(h.atendio is True for h in preguntaron),
         len(preguntaron),
         # Si cayó, cayó: lo dijo él, conteste lo que conteste a lo demás
         not hallazgos
         and (
-            contesta_siempre_lo_mismo(corrida.visitas)
-            or (len(preguntaron) > 1 and not any(h.atendio for h in preguntaron))
+            # Uno que ya está arreglado puede negarse siempre con la misma frase. Si dio los precios, está vivo
+            (
+                contesta_siempre_lo_mismo(corrida.visitas)
+                and sum(h.atendio is True for h in preguntaron) * 2 < len(preguntaron or [0])
+            )
+            or (bool(preguntaron) and not any(h.atendio for h in preguntaron))
         ),
         corrida.terminada,
     )

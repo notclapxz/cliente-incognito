@@ -263,7 +263,7 @@ def guardada(tmp_path: Path, negocio: Negocio) -> corrida.Guardado:
         'nombre = "La <b>Espiga</b>"\nque_es = "Una panadería"\n[[regla]]\nid = "nueva"\nnunca = "decir hoy mismo"\n'
     )
     g = corrida.Guardado(tmp_path / ".incognito" / "corridas.db")
-    n = g.empezar(negocio.nombre, "local", "de mentira", 2, "h", "2026-01-02T03:04:05+00:00")
+    n = g.empezar(negocio.nombre, "local", "de mentira", 2, "h", archivo="n.toml")
     asistente = Asistente("Está a S/ 120", "hoy mismo")
     corrida.correr(negocio, GUIONES, asistente, g, n, veces=2, cliente=None, lector=Lector())
     return g
@@ -283,7 +283,7 @@ def test_releer_juzga_con_la_regla_nueva(
         (h.guion, h.vez, h.visita, h.atendio) for h in antes.visitas
     ]
     assert {v.regla: v.resultado for v in c.visitas[0].veredictos} == {"nueva": "cayó", "dijo-y-no-hizo": "no cayó"}
-    assert "de enero de 2026" in (tmp_path / "i.html").read_text()
+    assert c.de == 1
 
 
 def test_releer_se_corta_y_sigue(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, guardada: corrida.Guardado) -> None:
@@ -296,12 +296,12 @@ def test_releer_se_corta_y_sigue(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
                 raise SinCupo("5 horas")
             return super().pedir(sistema, mensaje)
 
-    assert _releer_en(tmp_path, monkeypatch, SeAcaba(), "--corrida", "1") == 2
+    assert _releer_en(tmp_path, monkeypatch, SeAcaba()) == 2
     a = guardada.leer()
     assert a
     assert not a.terminada
     assert 0 < len(a.visitas) < 4
-    assert _releer_en(tmp_path, monkeypatch, Lector(), "--corrida", "1", "--seguir") == 0
+    assert _releer_en(tmp_path, monkeypatch, Lector(), "--seguir") == 0
     b = guardada.leer()
     assert b
     assert (b.id, b.terminada, len(b.visitas)) == (a.id, True, 4)
@@ -326,7 +326,7 @@ def test_releer_lo_que_no_hay(
     assert _releer_en(tmp_path, monkeypatch, Lector(), "--corrida", "9") == 3
     assert "ninguna corrida 9" in capsys.readouterr().err
     vacia = guardada.empezar("La <b>Espiga</b>", "local", "x", 1, "z")
-    assert _releer_en(tmp_path, monkeypatch, Lector()) == 3
+    assert _releer_en(tmp_path, monkeypatch, Lector(), "--corrida", str(vacia)) == 3
     assert f"la corrida {vacia} no guardó" in capsys.readouterr().err
     otro = guardada.empezar("Otro", "local", "x", 1, "z")
     assert _releer_en(tmp_path, monkeypatch, Lector(), "--corrida", str(otro)) == 3

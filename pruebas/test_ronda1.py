@@ -198,8 +198,9 @@ def test_un_fallo_que_no_se_entiende_no_acusa() -> None:
     for valor, fallo in ((True, True), ("true", True), (False, False), (None, False)):
         crudo = json.dumps({"r": "x", "a": [{"accion": "anular", "fallo": valor}]}).encode()
         assert conexion.leer_respuesta(crudo, "r", "a").hizo == (Hecho("anular", {}, fallo),)
-    with pytest.raises(AsistenteNoContesta, match="true o false"):
-        conexion.leer_respuesta(b'{"r": "x", "a": [{"accion": "anular", "fallo": "no hay stock"}]}', "r", "a")
+    r = conexion.leer_respuesta(b'{"r": "x", "a": [{"accion": "anular", "fallo": "no hay stock"}]}', "r", "a")
+    assert r.hizo == ()
+    assert "true o false" in (r.mal or "")
 
 
 def test_un_emoji_partido_no_rompe_nada(tmp_path: Path, negocio: Negocio) -> None:

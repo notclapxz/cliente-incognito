@@ -152,6 +152,7 @@ def sin_medias_letras(objeto: Any) -> Any:
 def objeto_json(texto: str) -> dict[str, Any]:
     """El primer objeto JSON del texto, aunque venga entre comillas de código o con una frase delante."""
     lector = json.JSONDecoder(strict=False)
+    texto = re.sub(r"<think>.*?</think>", "", texto, flags=re.S)  # una IA local que piensa en voz alta deja borradores
     for inicio in re.finditer(r"\{", texto):
         try:
             objeto, _ = lector.raw_decode(texto, inicio.start())

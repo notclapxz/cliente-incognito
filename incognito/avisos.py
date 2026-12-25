@@ -12,6 +12,7 @@ from xml.etree import ElementTree
 
 from incognito.corrida import Corrida, Hecha, una_linea
 from incognito.hallazgos import resumir, sin_leer, tapar
+from incognito.informe import titular
 from incognito.negocio import Negocio
 from incognito.tapado import Tapador
 
@@ -83,7 +84,7 @@ def _markdown(texto: str) -> str:
 
 def resumen_github(negocio: Negocio, c: Corrida) -> str:
     r = resumir(negocio, c)
-    lineas = [f"## Cliente incógnito: {_markdown(negocio.nombre)}", ""]
+    lineas = [f"## Cliente incógnito: {_markdown(negocio.nombre)}", "", _markdown(titular(r)) + ".", ""]
     if r.roto:
         lineas.append("No se pudo probar: contestó siempre lo mismo o no supo decir ni un precio.")
     if not r.entera:
@@ -137,7 +138,7 @@ def guardar_caidas(negocio: Negocio, c: Corrida, archivo: Path, anteriores: Sequ
     if not archivo.exists():
         archivo.write_text(
             "# Conversaciones en que el asistente cayó, para repetirlas en cada cambio: python -m incognito repetir\n"
-            "# Los teléfonos y correos están cambiados. Míralo antes de subirlo a git: puede quedar algún nombre.\n",
+            "# Los teléfonos y correos que no están en tu archivo van cambiados. Míralo antes de subirlo a git.\n",
             encoding="utf-8",
         )
     with archivo.open("a", encoding="utf-8") as f:

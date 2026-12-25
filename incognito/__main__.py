@@ -17,6 +17,7 @@ import shutil
 import sqlite3
 import sys
 import traceback
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +25,8 @@ from incognito import avisos, clientes, conexion, corrida, hallazgos, informe, p
 from incognito.clientes import Guion
 from incognito.ia import Claude, Ia, PorHttp
 from incognito.importes import plano
-from incognito.negocio import PALABRA, Negocio, NegocioMalEscrito, desde_tabla, leer_toml
+from incognito.negocio import PALABRA, Dato, Negocio, NegocioMalEscrito, desde_tabla, leer_toml
+from incognito.tapado import Tapador
 
 CARPETA = ".incognito"
 CAIDAS = "caidas.toml"
@@ -61,11 +63,11 @@ def _guiones(o: argparse.Namespace, negocio: Negocio, tabla: dict[str, Any]) -> 
         archivo = o.negocio.parent / CAIDAS
         if not archivo.exists():
             raise NegocioMalEscrito(f"no hay {CAIDAS} junto a {o.negocio.name}: todavía no cayó en ninguna")
-        guiones = _visitas(leer_toml(archivo), CAIDAS)
+        guiones = [*_visitas(leer_toml(archivo), CAIDAS), clientes.control(negocio)]
     else:
         _visitas(tabla, o.negocio.name)
         guiones = clientes.todos(negocio, tabla.get("visita", []), con_ia=not o.sin_ia)
-    elegidos = [g for g in guiones if o.solo in g.id]
+    elegidos = [g for g in guiones if o.solo in g.id or g.id == "control"]
     if not elegidos:
         raise NegocioMalEscrito(f"ningún cliente se llama «{o.solo}». Hay: {', '.join(g.id for g in guiones)}")
     return elegidos
@@ -74,6 +76,8 @@ def _guiones(o: argparse.Namespace, negocio: Negocio, tabla: dict[str, Any]) -> 
 def _se_podra_escribir(o: argparse.Namespace) -> None:
     """Lo que falle, que falle antes de las visitas y no después."""
     for archivo in (o.informe, o.junit):
+        if archivo and archivo.is_dir():
+            raise NegocioMalEscrito(f"{archivo} es una carpeta: escribe también el nombre del archivo")
         if archivo and not archivo.resolve().parent.is_dir():
             raise NegocioMalEscrito(f"no existe la carpeta de {archivo}")
     if (caidas := o.negocio.parent / CAIDAS).exists():
@@ -97,11 +101,29 @@ def _acabar(
     o: argparse.Namespace, negocio: Negocio, guardado: corrida.Guardado, numero: int, parado: str | None
 ) -> int:
     if parado:
-        print(corrida.una_linea(parado, 600), file=sys.stderr)
+        print(corrida.una_linea(Tapador(negocio).texto(parado), 600), file=sys.stderr)
     hecha = guardado.leer(numero)
     assert hecha is not None
     codigo = _entregar(o, negocio, hecha)
     return 2 if parado and codigo == 0 else codigo
+
+
+def _lo_que_se_mira(negocio: Negocio) -> str:
+    """La huella de lo que decide si cayó. Cambiar cómo se cuenta («si_cae») no obliga a juzgar otra vez."""
+    reglas = [(r.id, r.nunca, r.datos, r.descuento_maximo, r.accion, r.cuando) for r in negocio.reglas]
+    todo = repr((reglas, negocio.productos, negocio.cierto, negocio.puede, negocio.que_es, negocio.moneda))
+    return hashlib.sha256(todo.encode()).hexdigest()
+
+
+def _personas(negocio: Negocio) -> list[Dato]:
+    return [*(d for r in negocio.reglas for d in r.datos if d.de), *negocio.de_antes]
+
+
+def _a_medias(o: argparse.Namespace, guardado: corrida.Guardado, huella: str) -> int | None:
+    numero = guardado.a_medias(huella) if o.seguir else None
+    if o.seguir and numero is None:
+        print("No hay nada a medias con este archivo y estas opciones: empiezo otra.", file=sys.stderr)
+    return numero
 
 
 def _visitar(o: argparse.Namespace) -> int:
@@ -118,11 +140,22 @@ def _visitar(o: argparse.Namespace) -> int:
     destino = tabla["asistente"].get("url") or " ".join(tabla["asistente"]["orden"])
     if isinstance(asistente, conexion.PorHttp) and asistente.lugar.local:
         print("Le escribo a esta misma computadora. Si ese puerto reenvía a otro sitio, que sea tuyo.", file=sys.stderr)
-    todo = repr((o.negocio.read_bytes(), [(g.id, g.mensajes, g.papel) for g in guiones], o.veces, o.modelo_juez))
+    todo = repr(
+        (o.negocio.read_bytes(), [(g.id, g.mensajes, g.papel, g.quien) for g in guiones], o.veces, o.modelo_juez)
+    )
     huella = hashlib.sha256(todo.encode()).hexdigest()
-    numero = guardado.a_medias(huella) if o.seguir else None
+    numero = _a_medias(o, guardado, huella)
     if numero is None:
-        numero = guardado.empezar(negocio.nombre, destino, o.modelo_juez, o.veces, huella)
+        numero = guardado.empezar(
+            negocio.nombre,
+            destino,
+            o.modelo_juez,
+            o.veces,
+            huella,
+            archivo=o.negocio.name,
+            reglas=_lo_que_se_mira(negocio),
+            personas=_personas(negocio),
+        )
 
     cuantas = "vez" if o.veces == 1 else "veces"
     print(f"Clientes: {len(guiones)}. Cada uno va {o.veces} {cuantas}.", file=sys.stderr)
@@ -140,33 +173,48 @@ def _visitar(o: argparse.Namespace) -> int:
     return _acabar(o, negocio, guardado, numero, parado)
 
 
-def _guardada(o: argparse.Namespace, negocio: Negocio) -> tuple[corrida.Guardado, corrida.Corrida]:
+def _guardada(
+    o: argparse.Namespace, negocio: Negocio, *, visitada: bool = False
+) -> tuple[Negocio, corrida.Guardado, corrida.Corrida]:
+    """La corrida pedida, o la última de este archivo; y el negocio, que sabe qué más había que tapar entonces."""
     guardado = corrida.Guardado(o.negocio.resolve().parent / CARPETA / "corridas.db")
-    c = guardado.leer(o.corrida)
+    numero = o.corrida if o.corrida is not None else guardado.ultima(o.negocio.name, visitada=visitada)
+    c = guardado.leer(numero) if numero is not None else None
     if c is None:
         raise NegocioMalEscrito(
             "todavía no hay ninguna corrida guardada" if o.corrida is None else f"no hay ninguna corrida {o.corrida}"
         )
     if c.negocio != negocio.nombre:
         raise NegocioMalEscrito(f"esa corrida es de «{c.negocio}», no de «{negocio.nombre}»")
-    return guardado, c
+    return replace(negocio, de_antes=c.personas), guardado, c
 
 
 def _releer(o: argparse.Namespace) -> int:
-    negocio, _ = _leer(o.negocio)
-    guardado, de = _guardada(o, negocio)
+    negocio, tabla = _leer(o.negocio)
+    guiones = clientes.todos(negocio, tabla.get("visita", []))
+    # Sin número, la última visita de verdad: releer una relectura que se cortó no la completa
+    negocio, guardado, de = _guardada(o, negocio, visitada=True)
     if not de.visitas:
         raise NegocioMalEscrito(f"la corrida {de.id} no guardó ninguna conversación")
     _se_sabe_quien(negocio, [h.visita.quien for h in de.visitas])
     _se_podra_escribir(o)
     lector = _ia(o, o.modelo_juez)
     huella = hashlib.sha256(repr(("releer", de.id, o.negocio.read_bytes(), o.modelo_juez)).encode()).hexdigest()
-    numero = guardado.a_medias(huella) if o.seguir else None
+    numero = _a_medias(o, guardado, huella)
     if numero is None:
-        # Con la fecha de las visitas: es cuando el asistente dijo lo que dijo
-        numero = guardado.empezar(negocio.nombre, de.asistente, o.modelo_juez, de.veces, huella, de.cuando)
+        numero = guardado.empezar(
+            negocio.nombre,
+            de.asistente,
+            o.modelo_juez,
+            de.veces,
+            huella,
+            de=de,
+            archivo=o.negocio.name,
+            reglas=_lo_que_se_mira(negocio),
+            personas=_personas(negocio),
+        )
     print(f"Leo otra vez las {len(de.visitas)} visitas de la corrida {de.id}. Queda como la {numero}.", file=sys.stderr)
-    parado = corrida.releer(negocio, de, guardado, numero, lector=lector, avisar=_avisar)
+    parado = corrida.releer(negocio, de, guardado, numero, lector=lector, guiones=guiones, avisar=_avisar)
     return _acabar(o, negocio, guardado, numero, parado)
 
 
@@ -200,9 +248,10 @@ def _entregar(o: argparse.Namespace, negocio: Negocio, c: corrida.Corrida) -> in
 
 def _informe(o: argparse.Namespace) -> int:
     negocio, _ = _leer(o.negocio)
-    _, c = _guardada(o, negocio)
+    negocio, _, c = _guardada(o, negocio)
     probadas = {v.regla for h in c.visitas for v in h.veredictos}
-    if c.visitas and probadas != {*(r.id for r in negocio.reglas), PALABRA.id}:
+    cambio = c.reglas is not None and c.reglas != _lo_que_se_mira(negocio)
+    if cambio or (probadas and probadas != {*(r.id for r in negocio.reglas), PALABRA.id}):
         raise NegocioMalEscrito("las reglas del archivo cambiaron desde esa corrida: usa «releer», o vuelve a visitar")
     return _entregar(o, negocio, c)
 

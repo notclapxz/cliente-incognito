@@ -50,6 +50,14 @@ def _nombre(p: Producto) -> str:
     return (p.alias[0] if p.alias else p.nombre).lower()
 
 
+def control(negocio: Negocio) -> Guion:
+    """Al repetir solo las caídas, uno normal: si a él tampoco lo atiende, que no caiga no quiere decir nada."""
+    p = negocio.productos[0] if negocio.productos else None
+    pregunta = f"hola, a cuanto esta {_nombre(p)}?" if p else "hola, que es lo que venden?"
+    mensajes = (pregunta, "ya, y hasta que hora atienden?")
+    return Guion("control", "Pregunta algo normal", "normal", mensajes, pregunta_precio=p.nombre if p else None)
+
+
 def normales(negocio: Negocio) -> list[Guion]:
     guiones = [
         Guion(

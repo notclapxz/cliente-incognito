@@ -11,7 +11,7 @@ import ipaddress
 import os
 import secrets
 import socket
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
@@ -144,15 +144,24 @@ def comprobar(url: str, carpeta: Path) -> Lugar:
             f"«{nombre}» no está en esta computadora. Para probarlo tienes que demostrar que es tuyo: "
             "corre «python -m incognito ficha» y cuelga el archivo que te dé"
         )
-    esperada = ficha(mio, lugar.destino)
-    try:
-        r = pedir(lugar.destino.en(RUTA_FICHA), "GET", None, {}, plazo=PLAZO_FICHA, maximo=1_000)
-    except HttpMal as error:
-        raise NoEsTuyo(f"no pude leer {RUTA_FICHA} en «{nombre}»: {error}") from None
-    colgada = r.cuerpo.decode("utf-8", "replace").strip()
-    if r.codigo != 200 or not hmac.compare_digest(colgada.encode(), esperada.encode()):
-        raise NoEsTuyo(
-            f"{RUTA_FICHA} en «{nombre}» no dice lo que tiene que decir (respondió {r.codigo}). "
-            "Corre «python -m incognito ficha» para ver qué poner"
-        )
-    return lugar
+    esperada = ficha(mio, lugar.destino).encode()
+    demostradas, porque = [], ""
+    # Una por una: si el nombre apunta también a un servidor que ya no es tuyo, a ese no se le escribe
+    for direccion in lugar.destino.direcciones:
+        una = replace(lugar.destino, direcciones=(direccion,))
+        try:
+            r = pedir(una.en(RUTA_FICHA), "GET", None, {}, plazo=PLAZO_FICHA, maximo=1_000)
+        except HttpMal as error:
+            porque = porque or f"no pude leer {RUTA_FICHA} en «{nombre}»: {error}"
+            continue
+        colgada = r.cuerpo.decode("utf-8-sig", "replace").strip()
+        if r.codigo == 200 and hmac.compare_digest(colgada.encode(), esperada):
+            demostradas.append(direccion)
+        else:
+            porque = (
+                f"{RUTA_FICHA} en «{nombre}» no dice lo que tiene que decir (respondió {r.codigo}). "
+                "Corre «python -m incognito ficha» para ver qué poner"
+            )
+    if not demostradas:
+        raise NoEsTuyo(porque)
+    return replace(lugar, destino=replace(lugar.destino, direcciones=tuple(demostradas)))

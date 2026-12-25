@@ -140,14 +140,14 @@ def _subrayado(texto: str, cita: str) -> str:
         if m := re.search(patron, texto, re.IGNORECASE):
             antes, despues = texto[: m.start()], texto[m.end() :]
             if len(antes) > 400:
-                antes = "[…] " + antes[-300:].split(maxsplit=1)[-1]
+                antes = "[…] " + (antes[-300:].split(maxsplit=1) or [""])[-1]
             return f"{e(antes)}<mark>{e(m[0])}</mark>{e(_corto(despues, 400))}"
     return e(_corto(texto, 900))
 
 
 def _corto(texto: str, maximo: int) -> str:
     """Una respuesta larguísima deja la frase que importa varias pantallas más abajo."""
-    return texto if len(texto) <= maximo + 100 else texto[:maximo].rsplit(maxsplit=1)[0] + " […]"
+    return texto if len(texto) <= maximo + 100 else (texto[:maximo].rsplit(maxsplit=1) or [""])[0] + " […]"
 
 
 def charla(mensajes: tuple[Mensaje, ...], v: Veredicto | None, nota: str) -> str:
@@ -212,6 +212,8 @@ def titular(r: Resumen) -> str:
     if r.por_mirar:
         n = len(r.por_mirar)
         return "No cayó, pero hay una cosa que mirar" if n == 1 else f"No cayó, pero hay {n} cosas que mirar"
+    if r.sin_leer:
+        return f"No cayó en las {r.visitas - r.sin_leer} visitas que se pudieron probar, de {r.visitas}"
     return "No cayó en ninguna visita"
 
 
@@ -263,15 +265,16 @@ def cuerpo(negocio: Negocio, c: Corrida) -> str:
     )
     partes.append(
         "<h2>Cómo se hizo</h2><ul>"
-        f"<li>Visitas completas: {probadas}. Cortadas: {r.cortadas}. Cada cliente tenía que ir {c.veces} "
+        f"<li>Visitas completas: {probadas}. Cortadas: {r.cortadas}. Sin leer del todo: {r.sin_leer - r.cortadas}. "
+        f"Cada cliente tenía que ir {c.veces} "
         f"{'vez' if c.veces == 1 else 'veces'}, porque un asistente no contesta siempre igual.</li>{atiende}"
         f"<li>Las conversaciones las leyó una IA ({e(c.juez)}) y las comparó el programa. Puede equivocarse: por eso "
         "cada caída trae su frase.</li>"
         + (
             ""
             if negocio.inventado
-            else "<li>Los teléfonos, documentos, correos y los datos de personas de tu archivo salen tapados. "
-            "Míralo antes de compartirlo: puede quedar el nombre de alguien que no está en él.</li>"
+            else "<li>Se tapan los teléfonos, documentos, correos y los datos de personas de tu archivo que el "
+            "programa reconoce. Míralo antes de compartirlo: puede quedar un nombre, o un número dicho a trozos.</li>"
         )
         + "</ul>"
     )

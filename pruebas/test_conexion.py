@@ -105,7 +105,6 @@ def test_historial_entero_como_openai() -> None:
         (200, b'"\xff\xfe"', "no es JSON"),
         (500, b'{"respuesta": "Perdona, estoy con problemas"}', "error 500"),
         (429, b'{"respuesta": "espera"}', "error 429"),
-        (200, json.dumps({"respuesta": "a" * 30_000}).encode(), "letras de una vez"),
         (200, b'{"respuesta": "' + b"a" * 1_100_000 + b'"}', "pasa de"),
     ],
 )
@@ -115,11 +114,10 @@ def test_lo_que_no_es_una_respuesta(codigo: int, cuerpo: bytes, dice: str) -> No
 
 
 def test_si_dice_que_cuenta_lo_que_hace_y_no_lo_cuenta_no_vale() -> None:
-    with (
-        servidor(lambda p, _: responder(p, 200, b'{"respuesta": "listo"}')) as url,
-        pytest.raises(AsistenteNoContesta, match="lo que hizo"),
-    ):
-        escribir(url, acciones="acciones")
+    with servidor(lambda p, _: responder(p, 200, b'{"respuesta": "listo"}')) as url:
+        r = escribir(url, acciones="acciones")
+    assert (r.texto, r.hizo) == ("listo", None)
+    assert "lo que hizo" in (r.mal or "")
 
 
 def _gotea(p: BaseHTTPRequestHandler, _: bytes) -> None:

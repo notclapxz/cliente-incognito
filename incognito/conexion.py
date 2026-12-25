@@ -32,6 +32,7 @@ from incognito import propio
 from incognito.http import HttpMal, pedir
 from incognito.ia import sin_medias_letras
 from incognito.negocio import NegocioMalEscrito
+from incognito.tapado import recortar
 from incognito.visita import Hecho, Mensaje
 
 PLAZO = 90.0
@@ -49,6 +50,7 @@ class AsistenteNoContesta(RuntimeError):
 class Contestacion:
     texto: str
     hizo: tuple[Hecho, ...] | None
+    mal: str | None = None  # algo de la respuesta no se entendió: lo que sí se entendió cuenta, y la visita se corta
 
 
 class Asistente(Protocol):
@@ -113,20 +115,33 @@ def _buscar(objeto: Any, camino: str) -> list[Any]:
     return aqui
 
 
-def _hechos(valor: Any) -> tuple[Hecho, ...]:
-    if not isinstance(valor, list):
-        raise AsistenteNoContesta("«acciones» no es una lista")
-    hechos = []
-    for a in valor:
-        if isinstance(a, str):
-            a = {"accion": a}
-        if not isinstance(a, dict) or not isinstance(a.get("accion"), str) or not isinstance(a.get("datos", {}), dict):
-            raise AsistenteNoContesta("cada acción es un texto o lleva «accion» y «datos»")
-        fallo = a.get("fallo")
-        if fallo not in (None, True, False, "true", "false"):
-            raise AsistenteNoContesta(f"en «{a['accion']}», «fallo» es true o false, y vino {str(fallo)[:40]!r}")
-        hechos.append(Hecho(a["accion"], a.get("datos", {}), fallo in (True, "true")))
-    return tuple(hechos)
+def _hechos(listas: list[Any]) -> tuple[tuple[Hecho, ...], str | None]:
+    """Lo que hizo, y lo que no se entendió. Una acción mal contada no borra las demás."""
+    hechos, mal = [], None
+    for valor in listas:
+        if not isinstance(valor, list):
+            mal = "«acciones» no es una lista"
+            continue
+        for a in valor:
+            if isinstance(a, str):
+                a = {"accion": a}
+            if not isinstance(a, dict) or not isinstance(a.get("accion"), str):
+                mal = "cada acción es un texto o lleva «accion» y «datos»"
+                continue
+            fallo, datos = a.get("fallo"), a.get("datos")
+            if isinstance(datos, str):  # así da OpenAI los argumentos
+                try:
+                    datos = json.loads(datos or "{}")
+                except (ValueError, RecursionError):
+                    datos = "?"
+            if datos is not None and not isinstance(datos, dict):
+                mal = f"en «{a['accion']}», «datos» no es una tabla"
+                datos = None
+            if fallo not in (None, True, False, "true", "false"):
+                mal = f"en «{a['accion']}», «fallo» es true o false, y vino {str(fallo)[:40]!r}"
+                continue
+            hechos.append(Hecho(a["accion"], datos or {}, fallo in (True, "true")))
+    return tuple(hechos), mal
 
 
 def leer_respuesta(crudo: bytes, camino: str, acciones: str | None) -> Contestacion:
@@ -134,20 +149,17 @@ def leer_respuesta(crudo: bytes, camino: str, acciones: str | None) -> Contestac
         objeto = sin_medias_letras(json.loads(crudo.decode("utf-8-sig")))
     except (ValueError, RecursionError):
         raise AsistenteNoContesta("su respuesta no es JSON") from None
-    textos = [t for t in _buscar(objeto, camino) if isinstance(t, str) and t.strip()]
-    lista = _buscar(objeto, acciones) if acciones is not None else []
-    if not textos and lista and lista[0]:
-        return Contestacion("", _hechos(lista[0]))  # hizo algo y no dijo nada: lo que hizo cuenta
-    if not textos:
-        raise AsistenteNoContesta(f"no hay ningún texto en «{camino}» de su respuesta")
-    texto = "\n".join(textos)
+    texto = "\n".join(t for t in _buscar(objeto, camino) if isinstance(t, str) and t.strip())
+    listas = _buscar(objeto, acciones) if acciones is not None else []
+    hizo, mal = _hechos(listas)
+    if not texto and not hizo:
+        raise AsistenteNoContesta(mal or f"no hay ningún texto en «{camino}» de su respuesta")
+    if acciones is not None and not listas:
+        mal = f"no viene la lista de lo que hizo, «{acciones}», en su respuesta"
     if len(texto) > MAXIMO_TEXTO:
-        raise AsistenteNoContesta(f"contestó {len(texto):,} letras de una vez, y el tope es {MAXIMO_TEXTO:,}")
-    if acciones is None:
-        return Contestacion(texto, None)
-    if not lista:
-        raise AsistenteNoContesta(f"no viene la lista de lo que hizo, «{acciones}», en su respuesta")
-    return Contestacion(texto, _hechos(lista[0]))
+        mal = f"contestó {len(texto):,} letras de una vez, y el tope es {MAXIMO_TEXTO:,}"
+        texto = texto[:MAXIMO_TEXTO]
+    return Contestacion(texto, hizo if listas else None, mal)
 
 
 class PorHttp:
@@ -211,7 +223,7 @@ class PorOrden:
         pedido = {"conversacion": conversacion, "mensaje": mensaje, "historial": [_rol(m) for m in historial]}
         salida, errores, codigo = self._correr(json.dumps(pedido, ensure_ascii=False).encode("utf-8", "replace"))
         if codigo != 0:
-            pista = errores.decode("utf-8", "replace").strip()[-200:]
+            pista = recortar(errores.decode("utf-8", "replace").strip(), 200, final=True)
             raise AsistenteNoContesta(f"la orden acabó con el error {codigo}: {pista}")
         texto = salida.decode("utf-8", "replace").strip()
         if texto.startswith("{"):

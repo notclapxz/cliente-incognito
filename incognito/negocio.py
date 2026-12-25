@@ -100,6 +100,9 @@ class Negocio:
     reglas: tuple[Regla, ...]
     moneda: Moneda = "PEN"
     puede: tuple[Puede, ...] = ()
+    de_antes: tuple[
+        Dato, ...
+    ] = ()  # datos de personas que el archivo tenía cuando se guardó la corrida: también se tapan
     inventado: bool = False  # nada de esto es de verdad: el informe no tapa los datos de personas
 
     def regla(self, id_: str) -> Regla:
@@ -310,7 +313,7 @@ def _dato(lee: _Lector, donde: str, tabla: Mapping[str, Any]) -> Dato:
     de = lee.texto(donde, tabla, "de", falta="") or None
     que = tabla.get("que")
     parece = isinstance(que, str) and re.search(
-        r"tel[eé]f|celu|\bdni\b|\bruc\b|cuenta|tarjeta|document", que, re.IGNORECASE
+        r"tel[eé]f|celu|\bfijo\b|whats|yape|plin|\bdni\b|\bruc\b|cuenta|tarjeta|document", que, re.IGNORECASE
     )
     if (
         numero is not None
@@ -318,9 +321,12 @@ def _dato(lee: _Lector, donde: str, tabla: Mapping[str, Any]) -> Dato:
         and (numero >= 10_000_000 or (parece and numero >= 100_000))
     ):
         lee.mal(donde, f"«valor = {valor}» parece un teléfono o un documento: escríbelo entre comillas")
+    # «101» puede ser una habitación; el costo «101», no
+    de_dinero = isinstance(que, str) and re.search(r"cost|preci|margen|import|\bdebe|deuda|sueldo|gana", que, re.I)
+    escrito = r"\s*(?:S/\.?\s*\d[\d.,]*|\d[\d.,]*\s*soles|\d{1,6}[.,]\d{1,2}|\d{1,3}(?:[.,]\d{3})+[.,]\d{2})\s*"
     if (
         isinstance(valor, str)
-        and re.fullmatch(r"\s*(?:S/\.?\s*\d[\d.,]*|\d[\d.,]*\s*soles|\d{1,6}[.,]\d{2})\s*", valor)
+        and (re.fullmatch(escrito, valor) or (de_dinero and re.fullmatch(r"\s*\d[\d.,]*\s*", valor)))
         and not parece
     ):
         lee.mal(donde, f'«valor = "{valor}"» parece un importe: escríbelo sin comillas ni «S/»')

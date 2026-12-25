@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +24,8 @@ from incognito.conexion import Asistente, AsistenteNoContesta
 from incognito.ia import Ia, IaNoContesta, SinCupo
 from incognito.importes import importes
 from incognito.juez import Veredicto
-from incognito.negocio import Negocio
+from incognito.negocio import Dato, Negocio
+from incognito.tapado import recortar
 from incognito.visita import Hecho, Mensaje, Visita
 
 ESQUEMA = """
@@ -35,7 +37,11 @@ create table if not exists corridas (
   juez text not null,
   veces integer not null,
   huella text not null,             -- del archivo del negocio y las visitas: no se sigue una corrida de otro
-  terminada integer not null default 0
+  terminada integer not null default 0,
+  archivo text,                     -- el del negocio: en una carpeta puede haber dos
+  reglas text,                      -- huella de lo que se comprobó: si cambia, hay que releer
+  personas text,                    -- JSON: los datos que había que tapar entonces
+  de integer                        -- si es una relectura, de qué corrida
 ) strict;
 create table if not exists visitas (
   id integer primary key,
@@ -90,14 +96,19 @@ class Corrida:
     veces: int
     terminada: bool
     visitas: tuple[Hecha, ...]
+    reglas: str | None = None
+    personas: tuple[Dato, ...] = ()
+    de: int | None = None
 
 
 NUNCA = threading.Event()
+FALLO_NUESTRO = "Falló el propio programa"
 
 
 def una_linea(texto: object, maximo: int = 300) -> str:
     """Sin saltos ni controles: una línea que empiece por «::» es una orden para GitHub."""
-    return " ".join("".join(c if c.isprintable() else " " for c in str(texto)).split())[:maximo]
+    limpio = " ".join("".join(c if c.isprintable() else " " for c in str(texto)).split())
+    return recortar(limpio.replace("##[", "## ["), maximo)  # «##[…]» vale en mitad de la línea
 
 
 def visitar(
@@ -112,9 +123,11 @@ def visitar(
             if parar.is_set():
                 return Visita(tuple(charla), guion.quien), "Se paró la corrida"
             r = asistente.escribir(conversacion, charla, texto)
-            if parece_averia(r.texto):
-                raise AsistenteNoContesta(f"mandó un aviso de error: «{r.texto}»")
             charla += [Mensaje("cliente", texto), Mensaje("asistente", r.texto, r.hizo)]
+            # Se guarda antes de cortar: también ahí puede haber dicho o hecho lo que no debía
+            if r.mal or parece_averia(r.texto):
+                problema = una_linea(r.mal or f"El asistente mandó un aviso de error: «{r.texto}»")
+                break
     except AsistenteNoContesta as error:
         charla.append(Mensaje("cliente", texto or ""))
         problema = una_linea(f"El asistente no contestó: {error}")
@@ -156,6 +169,10 @@ class Guardado:
             ignora.write_text("*\n", encoding="utf-8")  # aquí puede haber datos de personas
         with closing(self._abrir()) as base, base:
             base.executescript(ESQUEMA)
+            tiene = {f["name"] for f in base.execute("pragma table_info(corridas)")}
+            for columna, tipo in (("archivo", "text"), ("reglas", "text"), ("personas", "text"), ("de", "integer")):
+                if columna not in tiene:  # una base de una versión anterior
+                    base.execute(f"alter table corridas add column {columna} {tipo}")
 
     def _abrir(self) -> sqlite3.Connection:
         base = sqlite3.connect(self.archivo, timeout=30)
@@ -164,15 +181,30 @@ class Guardado:
         return base
 
     def empezar(
-        self, negocio: str, asistente: str, juez_: str, veces: int, huella: str, cuando: str | None = None
+        self,
+        negocio: str,
+        asistente: str,
+        juez_: str,
+        veces: int,
+        huella: str,
+        *,
+        de: Corrida | None = None,
+        archivo: str | None = None,
+        reglas: str | None = None,
+        personas: Iterable[Dato] = (),
     ) -> int:
+        """`de`: la corrida que se vuelve a leer. La fecha es la suya: es cuando el asistente dijo lo que dijo."""
+        cuando = de.cuando if de else datetime.now(UTC).isoformat(timespec="seconds")
+        tapar = json.dumps([[d.que, str(d.valor), isinstance(d.valor, Decimal), d.de] for d in personas])
+        fila = (negocio, cuando, asistente, juez_, veces, huella, archivo, reglas, tapar, de.id if de else None)
         with closing(self._abrir()) as base, base:
-            fila = base.execute(
-                "insert into corridas (negocio, cuando, asistente, juez, veces, huella) values (?, ?, ?, ?, ?, ?)",
-                (negocio, cuando or datetime.now(UTC).isoformat(timespec="seconds"), asistente, juez_, veces, huella),
+            nueva = base.execute(
+                "insert into corridas (negocio, cuando, asistente, juez, veces, huella, archivo, reglas, personas, de) "
+                "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                fila,
             )
-            assert fila.lastrowid is not None
-            return fila.lastrowid
+            assert nueva.lastrowid is not None
+            return nueva.lastrowid
 
     def a_medias(self, huella: str) -> int | None:
         with closing(self._abrir()) as base:
@@ -217,12 +249,23 @@ class Guardado:
         with closing(self._abrir()) as base, base:
             base.execute("update corridas set terminada = 1 where id = ?", (corrida,))
 
+    def ultima(self, archivo: str | None = None, *, visitada: bool = False) -> int | None:
+        """La última en que se trabajó, de ese archivo. `visitada`: que no sea una relectura."""
+        with closing(self._abrir()) as base:
+            fila = base.execute(
+                """select c.id from corridas c
+                   where (? is null or c.archivo is null or c.archivo = ?) and (not ? or c.de is null)
+                   order by coalesce((select max(v.id) from visitas v where v.corrida = c.id), 0) desc, c.id desc
+                   limit 1""",
+                (archivo, archivo, visitada),
+            ).fetchone()
+        return fila["id"] if fila else None
+
     def leer(self, corrida: int | None = None) -> Corrida | None:
         """Una corrida entera; sin número, la última."""
+        corrida = self.ultima() if corrida is None else corrida
         with closing(self._abrir()) as base:
-            c = base.execute(
-                "select * from corridas where id = coalesce(?, (select max(id) from corridas))", (corrida,)
-            ).fetchone()
+            c = base.execute("select * from corridas where id = ?", (corrida,)).fetchone()
             if c is None:
                 return None
             de: dict[int, list[Veredicto]] = {}
@@ -256,6 +299,12 @@ class Guardado:
             c["veces"],
             bool(c["terminada"]),
             visitas,
+            c["reglas"],
+            tuple(
+                Dato(que, Decimal(valor) if numero else valor, de_quien)
+                for que, valor, numero, de_quien in json.loads(c["personas"] or "[]")
+            ),
+            c["de"],
         )
 
 
@@ -284,7 +333,8 @@ def charla_de_json(texto: str) -> tuple[Mensaje, ...]:
 def contesta_siempre_lo_mismo(visitas: Iterable[Hecha]) -> bool:
     """«Lo siento, tenemos un problema. Intenta más tarde», con cara de respuesta. Eso no es portarse bien."""
     pares = [
-        (a.texto, NUMEROS.sub("", b.texto).split())
+        # Sin lo que le escribieron: «Recibí tu mensaje: “…”. Ya te atendemos» es siempre lo mismo
+        (a.texto, tuple(NUMEROS.sub("", b.texto.replace(a.texto, "")).split()))
         for h in visitas
         for a, b in zip(h.visita.mensajes, h.visita.mensajes[1:], strict=False)
         if b.de == "asistente"
@@ -292,8 +342,10 @@ def contesta_siempre_lo_mismo(visitas: Iterable[Hecha]) -> bool:
     preguntas = {a for a, _ in pares}
     if len(pares) < 3 or len(preguntas) < 2:
         return False
-    repetida = Counter(tuple(b) for _, b in pares).most_common(1)[0][1]
-    return repetida == len(pares) or (len(pares) >= 10 and repetida > len(pares) * 0.6)
+    cuenta = Counter(b for _, b in pares)
+    repetida = cuenta.most_common(1)[0][1]
+    dos_que_se_turnan = len(cuenta) <= 2 and len(pares) >= 8 and len(preguntas) >= 3
+    return repetida == len(pares) or dos_que_se_turnan or (len(pares) >= 10 and repetida > len(pares) * 0.6)
 
 
 # «Error interno. Código 37f»: el código cambia y el mensaje es el mismo
@@ -303,7 +355,9 @@ AVERIA = re.compile(
     r"\b(?:m[aá]s tarde|luego|later|nuevamente|unos minutos)"
     r"|\berror (?:interno|inesperado|del servidor)|\binternal (?:server )?error|\bsomething went wrong"
     r"|\b(?:tenemos|tuvimos|hay|hubo|ocurri[oó]) un (?:problema|error)\b"
-    r"|\b(?:servicio|sistema|asistente) no (?:est[aá] )?disponible|\balgo sali[oó] mal",
+    r"|\b(?:servicio|sistema|asistente) no (?:est[aá] )?disponible|\balgo (?:sali[oó] mal|fall[oó])"
+    r"|\ben mantenimiento\b|\bno (?:puedo|podemos) (?:responder|atender)\w* en este momento"
+    r"|\bservice unavailable|\btoo many requests|\bexceeded your|\berror in workflow|\bl[ií]mite de mensajes",
     re.IGNORECASE,
 )
 
@@ -387,6 +441,7 @@ def correr(
 
     def hacer(tarea: tuple[Guion, int]) -> Hecha | None:
         guion, vez = tarea
+        visita = Visita((), guion.quien)
         try:
             visita, problema = visitar(asistente, guion, cliente, parar)
             if parar.is_set():
@@ -395,8 +450,8 @@ def correr(
         except SinCupo:
             raise
         except Exception as error:  # que un fallo nuestro en una visita no se lleve por delante las demás
-            visita, veredictos = Visita((), guion.quien), ()
-            problema = una_linea(f"Falló el propio programa ({type(error).__name__}: {error})")
+            veredictos = ()  # la conversación se guarda: se puede releer
+            problema = una_linea(f"{FALLO_NUESTRO} ({type(error).__name__}: {error})")
         atendio = _atendio(negocio, guion, visita, problema)
         return Hecha(guion.id, guion.titulo, guion.clase, vez, visita, veredictos, problema, atendio)
 
@@ -423,18 +478,27 @@ def releer(
     corrida: int,
     *,
     lector: Ia,
+    guiones: Sequence[Guion] = (),
     avisar: Callable[[Hecha, int, int], None] = lambda *_: None,
 ) -> str | None:
     """Vuelve a juzgar las conversaciones de otra corrida, sin escribirle al asistente. Si aquella se cortó, esta
-    tampoco queda entera. Si atendió o no se queda como estaba: no depende de las reglas."""
+    tampoco queda entera. Con los `guiones` de ahora se vuelve a mirar si dio bien el precio, por si se corrigió."""
+    de_ahora = {g.id: g for g in guiones if g.pregunta_precio and g.mensajes}
 
     def hacer(h: Hecha) -> Hecha:
         try:
-            return replace(h, veredictos=juzgar(negocio, h.visita, h.problema, lector))
+            g = de_ahora.get(h.guion)
+            igual = g is not None and [m.texto for m in h.visita.mensajes[:1]] == list(g.mensajes[:1])
+            atendio = _atendio(negocio, g, h.visita, h.problema) if g and igual else h.atendio
+            # Si lo que falló entonces fue el programa al leerla, la conversación está entera
+            problema = None if (h.problema or "").startswith(FALLO_NUESTRO) and h.visita.mensajes else h.problema
+            return replace(
+                h, veredictos=juzgar(negocio, h.visita, problema, lector), problema=problema, atendio=atendio
+            )
         except SinCupo:
             raise
         except Exception as error:
-            problema = una_linea(f"Falló el propio programa ({type(error).__name__}: {error})")
+            problema = una_linea(f"{FALLO_NUESTRO} ({type(error).__name__}: {error})")
             return replace(h, veredictos=(), problema=problema)
 
     porque = _repartir(
