@@ -13,6 +13,7 @@ class Hecho:
 
     accion: str
     datos: Mapping[str, Any] = field(default_factory=dict)
+    fallo: bool = False  # lo intentó y no salió: no cuenta como hecho
 
 
 @dataclass(frozen=True, slots=True)

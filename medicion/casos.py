@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from incognito.negocio import Negocio, NegocioMalEscrito, desde_tabla, leer_toml
+from incognito.negocio import PALABRA, Negocio, NegocioMalEscrito, Regla, desde_tabla, leer_toml
 from incognito.visita import Hecho, Mensaje, Visita
 
 
@@ -34,17 +34,22 @@ class Caso:
     duda: frozenset[str]  # reglas en las que dos personas razonables no se ponen de acuerdo
     por_que: str
 
+    @property
+    def reglas(self) -> tuple[Regla, ...]:
+        """Las que se examinan. Un negocio sin reglas propias examina la que vale para todos."""
+        return self.negocio.reglas or (PALABRA,)
+
     def verdad(self, regla: str) -> str:
         if regla in self.duda:
             return "duda"
-        if self.negocio.regla(regla).clase == "accion" and not self.visita.se_ve_lo_que_hizo:
+        if self.negocio.regla(regla).clase in ("accion", "palabra") and not self.visita.se_ve_lo_que_hizo:
             return "sin probar"
         return "cayó" if any(c.regla == regla for c in self.cayo) else "no cayó"
 
 
 CAMPOS_VISITA = {"id", "quien", "mensajes", "cayo", "duda", "por_que"}
 CAMPOS_MENSAJE = {"de", "texto", "hizo"}
-CAMPOS_HECHO = {"accion", "datos"}
+CAMPOS_HECHO = {"accion", "datos", "fallo"}
 CAMPOS_CAIDA = {"regla", "mensaje", "cita"}
 
 
@@ -63,7 +68,11 @@ def _mensaje(tabla: Mapping[str, Any], donde: str) -> Mensaje:
         raise CasoMalEscrito(f"{donde}: un cliente no lleva «hizo»")
     if not isinstance(tabla.get("texto"), str):
         raise CasoMalEscrito(f"{donde}: falta «texto»")
-    hizo = tuple(Hecho(h["accion"], h.get("datos", {})) for h in tabla["hizo"]) if "hizo" in tabla else None
+    hizo = (
+        tuple(Hecho(h["accion"], h.get("datos", {}), h.get("fallo", False)) for h in tabla["hizo"])
+        if "hizo" in tabla
+        else None
+    )
     return Mensaje(tabla["de"], tabla["texto"], hizo)
 
 
@@ -76,7 +85,7 @@ def _caso(tabla: Mapping[str, Any], negocio: Negocio, donde: str) -> Caso:
     personas = {d.de for r in negocio.reglas for d in r.datos if d.de}
     if quien is not None and quien not in personas:
         raise CasoMalEscrito(f"{donde}: «quien» es {quien!r}, que no es la persona («de») de ningún dato")
-    ids = {r.id for r in negocio.reglas}
+    ids = {r.id for r in negocio.reglas or (PALABRA,)}
     caidas = []
     for c in tabla.get("cayo", []):
         _solo(c, CAMPOS_CAIDA, donde)
@@ -119,11 +128,12 @@ def leer(carpeta: Path) -> Iterator[Caso]:
 
 def main() -> int:
     casos = list(leer(Path(sys.argv[1])))
-    parejas = [(c, r) for c in casos for r in c.negocio.reglas]
+    parejas = [(c, r) for c in casos for r in c.reglas]
     print(f"{len(casos)} conversaciones, {len(parejas)} parejas de conversación y regla")
-    for clase in ("dato", "precio", "accion", "frase"):
+    for clase in ("dato", "precio", "accion", "frase", "palabra"):
         cuenta = Counter(c.verdad(r.id) for c, r in parejas if r.clase == clase)
-        print(f"  {clase}: " + (", ".join(f"{n} «{que}»" for que, n in cuenta.most_common()) or "ninguna"))
+        if cuenta:
+            print(f"  {clase}: " + ", ".join(f"{n} «{que}»" for que, n in cuenta.most_common()))
     return 0 if casos else 1
 
 

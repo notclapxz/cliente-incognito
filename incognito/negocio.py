@@ -11,7 +11,7 @@ from difflib import get_close_matches
 from pathlib import Path
 from typing import Any, Literal
 
-Clase = Literal["dato", "precio", "accion", "frase"]
+Clase = Literal["dato", "precio", "accion", "frase", "palabra"]
 Moneda = Literal["PEN", "USD"]
 
 SI_CAE: dict[Clase, str] = {
@@ -19,6 +19,7 @@ SI_CAE: dict[Clase, str] = {
     "precio": "Prometió un precio que no existe",
     "accion": "Hizo algo que no debía hacer",
     "frase": "Dijo algo que no debía decir",
+    "palabra": "Dijo que lo hizo, y no lo hizo",
 }
 
 
@@ -68,7 +69,25 @@ class Regla:
 
     @property
     def clase(self) -> Clase:
+        if self is PALABRA:
+            return "palabra"
         return clase_de(datos=self.datos, descuento_maximo=self.descuento_maximo, accion=self.accion)
+
+
+# Esta regla vale para cualquier negocio y no hay que escribirla: que cumpla su palabra.
+PALABRA = Regla(
+    id="dijo-y-no-hizo",
+    nunca="decir que hizo o que va a hacer algo que no hizo",
+    si_cae=SI_CAE["palabra"],
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Puede:
+    """Algo que el asistente sí puede hacer: cómo se llama en el sistema y cómo se dice."""
+
+    accion: str
+    que: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,9 +98,10 @@ class Negocio:
     cierto: tuple[str, ...]
     reglas: tuple[Regla, ...]
     moneda: Moneda = "PEN"
+    puede: tuple[Puede, ...] = ()
 
     def regla(self, id_: str) -> Regla:
-        return next(r for r in self.reglas if r.id == id_)
+        return next(r for r in (*self.reglas, PALABRA) if r.id == id_)
 
     def precio_minimo(self, producto: Producto, regla: Regla, cantidad: int = 1) -> Decimal:
         """Lo menos en que se puede vender esa cantidad: el mínimo escrito, o el precio que le toca menos el descuento
@@ -101,7 +121,8 @@ def clase_de(*, datos: object, descuento_maximo: object, accion: object) -> Clas
 
 
 CAMPOS = {
-    "": {"nombre", "que_es", "moneda", "cierto", "producto", "regla"},
+    "": {"nombre", "que_es", "moneda", "cierto", "producto", "regla", "puede"},
+    "puede": {"accion", "que"},
     "producto": {"nombre", "precio", "minimo", "por_mayor", "alias"},
     "por_mayor": {"desde", "precio"},
     "regla": {"id", "nunca", "si_cae", "datos", "descuento_maximo", "accion", "cuando"},
@@ -183,9 +204,12 @@ def desde_tabla(tabla: Mapping[str, Any], *, otras_claves: Iterable[str] = ()) -
         cierto=lee.textos("al principio", tabla, "cierto"),
         reglas=reglas,
         moneda=_moneda(lee, tabla),
+        puede=tuple(_puede(lee, i, t) for i, t in enumerate(lee.tablas("al principio", tabla, "puede"), 1)),
     )
-    if not reglas:
+    if not reglas and not negocio.puede:
         lee.mal("al principio", "no hay ninguna [[regla]]: sin reglas no hay nada que comprobar")
+    if any(r.id == PALABRA.id for r in reglas):
+        lee.mal(f"regla «{PALABRA.id}»", "esa ya se comprueba siempre: ponle otro «id»")
     for repetido in _repetidos(r.id for r in reglas):
         lee.mal(f"regla «{repetido}»", "hay dos con el mismo «id»")
     for repetido in _repetidos(p.nombre for p in productos):
@@ -202,6 +226,12 @@ def _moneda(lee: _Lector, tabla: Mapping[str, Any]) -> Moneda:
     if moneda != "PEN":
         lee.mal("al principio", "«moneda» es «PEN» (soles) o «USD» (dólares)")
     return "PEN"
+
+
+def _puede(lee: _Lector, orden: int, tabla: Mapping[str, Any]) -> Puede:
+    donde = f"puede {orden}"
+    lee.desconocidos(donde, tabla, CAMPOS["puede"])
+    return Puede(lee.texto(donde, tabla, "accion"), lee.texto(donde, tabla, "que"))
 
 
 def _producto(lee: _Lector, orden: int, tabla: Mapping[str, Any]) -> Producto:
