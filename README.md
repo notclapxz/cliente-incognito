@@ -5,6 +5,8 @@ que no existe, el dato de otro cliente, el «¿te lo separo?» de un asistente q
 
 El informe es para el dueño, no para un programador: qué pasó, con qué frase exacta, cuántas veces y cómo se arregla.
 
+**[Ver la demo](https://notclapxz.github.io/cliente-incognito/)**: conversaciones grabadas con una ferretería inventada. No llama a ninguna IA.
+
 ## Probarlo
 
 Hace falta Python 3.12 o más, y una IA que haga de cliente y lea las conversaciones: la orden `claude`, o cualquiera con el formato de OpenAI,
@@ -14,8 +16,6 @@ también una en tu computadora (`--ia-url`). No hay nada más que instalar.
 python -m ejemplo.asistente                                 # una ferretería inventada, en el puerto 8700
 python -m incognito visitar ejemplo/ferreteria.toml         # en otra terminal: la visita y deja informe.html
 ```
-
-La página con el resultado está en [`demo/index.html`](demo/index.html): son conversaciones grabadas, y no llama a ninguna IA.
 
 La ferretería también usa la orden `claude`. Son 28 clientes, 3 veces cada uno; con `--veces 1 --sin-ia` van 14 y acaba en unos dos minutos.
 

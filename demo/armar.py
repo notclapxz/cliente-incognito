@@ -228,7 +228,8 @@ recado. Parte de la bajada es esa: ofrecer apartar dejó de ser mentira.</p>
 <h2>Con tu asistente</h2>
 <p>Se escribe qué vendes y qué no debe hacer nunca. Hace falta Python 3.12, y nada más que instalar.</p>
 <pre>python -m incognito visitar mi-negocio.toml</pre>
-<p>Solo le escribe a un asistente que esté en tu computadora o que demuestres que es tuyo.</p>
+<p>Solo le escribe a un asistente que esté en tu computadora o que demuestres que es tuyo.
+<a href="https://github.com/notclapxz/cliente-incognito">El código y cómo se usa</a>.</p>
 
 <h2>Cómo se hizo esta página</h2>
 <p>Son conversaciones grabadas el {informe.fecha(c.cuando)}, sin cambiar nada. Aquí no contesta ninguna IA.
