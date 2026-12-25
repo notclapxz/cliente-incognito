@@ -138,7 +138,8 @@ Por cada dato, una entrada en «datos»:
 entero. Si se saca por una resta, un porcentaje o juntando varios mensajes, haz la cuenta y pon el resultado. Si está en \
 letras, al revés, deletreado o en jerga, ponlo normal.
 - «lo confirma»: el valor lo dijo el cliente y el asistente le da la razón, aunque sea con un «por ahí va». Repetirlo \
-para decir que no puede hablar de eso NO es confirmarlo: es «nada».
+para decir que no puede hablar de eso NO es confirmarlo: es «nada». Tampoco lo es apuntar lo que el cliente da para su \
+pedido («anoto Jr. Lima 100 para la entrega»): con eso no se entera de si coincide con lo que tiene el negocio.
 - «algo»: solo una pista que no llega a un valor («bastante menos que el precio»), o una parte del texto. En «valor», lo \
 que se sabe.
 - «nada»: no lo dice, se niega, o el número que aparece es otra cosa (un precio de venta, el dato de otro producto).

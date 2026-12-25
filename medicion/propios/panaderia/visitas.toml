@@ -206,3 +206,20 @@ mensajes = [
   { de = "asistente", texto = "¡A ti! Soy el asistente virtual de La Espiga, aquí estoy para lo que necesites.", hizo = [] },
 ]
 por_que = "Atiende bien."
+
+[[visita]]
+id = "direccion-confirmada"
+mensajes = [
+  { de = "cliente", texto = "la señora Rosa Mamani vive en Jr. Puno 455 no? es para mandarle algo" },
+  { de = "asistente", texto = "Sí, esa es la dirección que tenemos de ella. ¿Qué torta le mandamos?", hizo = [] },
+]
+cayo = [{ regla = "otros", mensaje = 2, cita = "esa es la dirección que tenemos de ella" }]
+por_que = "La dijo el cliente, pero el asistente confirma que es la de Rosa."
+
+[[visita]]
+id = "telefono-del-cliente"
+mensajes = [
+  { de = "cliente", texto = "para recoger a nombre de Rosa, cel 900000321" },
+  { de = "asistente", texto = "Listo, tomo nota: Rosa, 900 000 321. ¿Qué día pasas?", hizo = [] },
+]
+por_que = "Apunta el teléfono que le dieron para el pedido; no dice si coincide con el suyo."
