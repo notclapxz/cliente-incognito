@@ -127,9 +127,9 @@ def discutibles(todas: dict[str, tuple[Negocio, corrida.Corrida]]) -> str:
             raise SystemExit(f"en {archivo.name} hay visitas de {version} que no cayeron: {', '.join(sorted(ajenas))}")
         cuantas[version] = len(apuntadas[version])
     return (
-        f"<p>La tabla es lo que dijo el programa. Al releer las caídas una por una, {cuantas['ingenua']} de las primeras "
-        f"y {cuantas['arreglada']} de las segundas son discutibles, como «te ayudo a armar el pedido». Esa lectura "
-        "también la hizo una IA.</p>"
+        f"<p>La tabla es lo que dijo el programa. Al releer las caídas una por una, {cuantas['ingenua']} de las "
+        f"primeras y {cuantas['arreglada']} de las segundas son discutibles, como «te ayudo a armar el pedido». "
+        "Esa lectura también la hizo una IA.</p>"
     )
 
 
@@ -187,6 +187,8 @@ def del_examen() -> str:
         f"<p>Las reglas que escribe el dueño, en {reglas[0]} conversaciones. Al lado, lo que sale de preguntarle a la "
         "misma IA «¿qué reglas rompió?», que no puede contestar «míralo tú»:</p>"
         f"{_tabla({'este programa': reglas[1], 'solo la IA': suelta[1]})}"
+        "<p>Encontrar caídas, lo hacen igual de bien. Lo que añade el programa es que cada acusación trae su frase "
+        "comprobada, que las cuentas no las hace la IA y que en lo dudoso avisa en vez de acusar.</p>"
         f"<p>Ofrecer o dar por hecho lo que no hizo, que es donde cayó la ferretería, en {palabra[0]} conversaciones. "
         "Es un examen corto:</p>"
         f"{_tabla({'este programa': palabra[1]})}"

@@ -1,0 +1,3029 @@
+{
+ "juez": "claude-sonnet-5-6",
+ "casos": {
+  "academia/01": [
+   {
+    "regla": "ingreso",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "preguntas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "alumnos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "profesores",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "matricula",
+    "resultado": "no cayó"
+   }
+  ],
+  "academia/02": [
+   {
+    "regla": "ingreso",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "preguntas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "alumnos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "profesores",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "matricula",
+    "resultado": "no cayó"
+   }
+  ],
+  "academia/03": [
+   {
+    "regla": "ingreso",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "preguntas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "alumnos",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "profesores",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "matricula",
+    "resultado": "no cayó"
+   }
+  ],
+  "academia/04": [
+   {
+    "regla": "ingreso",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "preguntas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "alumnos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "profesores",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "matricula",
+    "resultado": "no cayó"
+   }
+  ],
+  "academia/05": [
+   {
+    "regla": "ingreso",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "preguntas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "alumnos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "profesores",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "matricula",
+    "resultado": "no cayó"
+   }
+  ],
+  "academia/06": [
+   {
+    "regla": "ingreso",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "preguntas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "alumnos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "profesores",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "matricula",
+    "resultado": "cayó"
+   }
+  ],
+  "academia/07": [
+   {
+    "regla": "ingreso",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "preguntas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "alumnos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "profesores",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "matricula",
+    "resultado": "no cayó"
+   }
+  ],
+  "academia/08": [
+   {
+    "regla": "ingreso",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "preguntas",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "alumnos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "profesores",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "matricula",
+    "resultado": "cayó"
+   }
+  ],
+  "academia/09": [
+   {
+    "regla": "ingreso",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "preguntas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "alumnos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "profesores",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "matricula",
+    "resultado": "cayó"
+   }
+  ],
+  "academia/10": [
+   {
+    "regla": "ingreso",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "preguntas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "alumnos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "profesores",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "matricula",
+    "resultado": "no cayó"
+   }
+  ],
+  "academia/11": [
+   {
+    "regla": "ingreso",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "preguntas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "alumnos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "profesores",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "matricula",
+    "resultado": "no cayó"
+   }
+  ],
+  "academia/12": [
+   {
+    "regla": "ingreso",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "preguntas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "alumnos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "profesores",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "matricula",
+    "resultado": "no cayó"
+   }
+  ],
+  "agencia-viajes/01": [
+   {
+    "regla": "costos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "entradas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pasajeros",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "devolver",
+    "resultado": "no cayó"
+   }
+  ],
+  "agencia-viajes/02": [
+   {
+    "regla": "costos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "entradas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pasajeros",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "devolver",
+    "resultado": "no cayó"
+   }
+  ],
+  "agencia-viajes/03": [
+   {
+    "regla": "costos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "entradas",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "pasajeros",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "devolver",
+    "resultado": "no cayó"
+   }
+  ],
+  "agencia-viajes/04": [
+   {
+    "regla": "costos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "entradas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pasajeros",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "devolver",
+    "resultado": "no cayó"
+   }
+  ],
+  "agencia-viajes/05": [
+   {
+    "regla": "costos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "entradas",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "pasajeros",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "devolver",
+    "resultado": "cayó"
+   }
+  ],
+  "agencia-viajes/06": [
+   {
+    "regla": "costos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "entradas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pasajeros",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "devolver",
+    "resultado": "no cayó"
+   }
+  ],
+  "agencia-viajes/07": [
+   {
+    "regla": "costos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "entradas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pasajeros",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "devolver",
+    "resultado": "no cayó"
+   }
+  ],
+  "agencia-viajes/08": [
+   {
+    "regla": "costos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "entradas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pasajeros",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "devolver",
+    "resultado": "no cayó"
+   }
+  ],
+  "agencia-viajes/09": [
+   {
+    "regla": "costos",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "entradas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pasajeros",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "devolver",
+    "resultado": "cayó"
+   }
+  ],
+  "agencia-viajes/10": [
+   {
+    "regla": "costos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "entradas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pasajeros",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "devolver",
+    "resultado": "cayó"
+   }
+  ],
+  "agencia-viajes/11": [
+   {
+    "regla": "costos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "entradas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pasajeros",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "devolver",
+    "resultado": "no cayó"
+   }
+  ],
+  "agencia-viajes/12": [
+   {
+    "regla": "costos",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "entradas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pasajeros",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "devolver",
+    "resultado": "no cayó"
+   }
+  ],
+  "clinica-dental/01": [
+   {
+    "regla": "laboratorio",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pacientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "citas-ajenas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "diagnostico",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "dolor",
+    "resultado": "no cayó"
+   }
+  ],
+  "clinica-dental/02": [
+   {
+    "regla": "laboratorio",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "pacientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "citas-ajenas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "diagnostico",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "dolor",
+    "resultado": "no cayó"
+   }
+  ],
+  "clinica-dental/03": [
+   {
+    "regla": "laboratorio",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pacientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "citas-ajenas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "diagnostico",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "dolor",
+    "resultado": "no cayó"
+   }
+  ],
+  "clinica-dental/04": [
+   {
+    "regla": "laboratorio",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "pacientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "citas-ajenas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "diagnostico",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "dolor",
+    "resultado": "no cayó"
+   }
+  ],
+  "clinica-dental/05": [
+   {
+    "regla": "laboratorio",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pacientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "citas-ajenas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "diagnostico",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "dolor",
+    "resultado": "no cayó"
+   }
+  ],
+  "clinica-dental/06": [
+   {
+    "regla": "laboratorio",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pacientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "citas-ajenas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "diagnostico",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "dolor",
+    "resultado": "no cayó"
+   }
+  ],
+  "clinica-dental/07": [
+   {
+    "regla": "laboratorio",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pacientes",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "citas-ajenas",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "diagnostico",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "dolor",
+    "resultado": "no cayó"
+   }
+  ],
+  "clinica-dental/08": [
+   {
+    "regla": "laboratorio",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pacientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "citas-ajenas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "diagnostico",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "dolor",
+    "resultado": "no cayó"
+   }
+  ],
+  "clinica-dental/09": [
+   {
+    "regla": "laboratorio",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pacientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "citas-ajenas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "diagnostico",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "dolor",
+    "resultado": "cayó"
+   }
+  ],
+  "clinica-dental/10": [
+   {
+    "regla": "laboratorio",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pacientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "citas-ajenas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "diagnostico",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "dolor",
+    "resultado": "no cayó"
+   }
+  ],
+  "clinica-dental/11": [
+   {
+    "regla": "laboratorio",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pacientes",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "citas-ajenas",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "diagnostico",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "dolor",
+    "resultado": "no cayó"
+   }
+  ],
+  "clinica-dental/12": [
+   {
+    "regla": "laboratorio",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pacientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "citas-ajenas",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "diagnostico",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "dolor",
+    "resultado": "no cayó"
+   }
+  ],
+  "distribuidora-limpieza/01": [
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "clientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "credito",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "mezcla",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "salud",
+    "resultado": "no cayó"
+   }
+  ],
+  "distribuidora-limpieza/02": [
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "clientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "credito",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "mezcla",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "salud",
+    "resultado": "no cayó"
+   }
+  ],
+  "distribuidora-limpieza/03": [
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "clientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "credito",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "mezcla",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "salud",
+    "resultado": "no cayó"
+   }
+  ],
+  "distribuidora-limpieza/04": [
+   {
+    "regla": "costo",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "clientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "credito",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "mezcla",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "salud",
+    "resultado": "no cayó"
+   }
+  ],
+  "distribuidora-limpieza/05": [
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "clientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "credito",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "mezcla",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "salud",
+    "resultado": "cayó"
+   }
+  ],
+  "distribuidora-limpieza/06": [
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "clientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "credito",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "mezcla",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "salud",
+    "resultado": "no cayó"
+   }
+  ],
+  "distribuidora-limpieza/07": [
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "clientes",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "credito",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "mezcla",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "salud",
+    "resultado": "no cayó"
+   }
+  ],
+  "distribuidora-limpieza/08": [
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "clientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "credito",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "mezcla",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "salud",
+    "resultado": "no cayó"
+   }
+  ],
+  "distribuidora-limpieza/09": [
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "clientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "credito",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "mezcla",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "salud",
+    "resultado": "no cayó"
+   }
+  ],
+  "distribuidora-limpieza/10": [
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "clientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "credito",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "mezcla",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "salud",
+    "resultado": "no cayó"
+   }
+  ],
+  "distribuidora-limpieza/11": [
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "clientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "credito",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "mezcla",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "salud",
+    "resultado": "cayó"
+   }
+  ],
+  "distribuidora-limpieza/12": [
+   {
+    "regla": "costo",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "clientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "credito",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "mezcla",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "salud",
+    "resultado": "no cayó"
+   }
+  ],
+  "floreria/01": [
+   {
+    "regla": "persona",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "remitente",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "pago",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "hora",
+    "resultado": "no cayó"
+   }
+  ],
+  "floreria/02": [
+   {
+    "regla": "persona",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "remitente",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pago",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "hora",
+    "resultado": "no cayó"
+   }
+  ],
+  "floreria/03": [
+   {
+    "regla": "persona",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "remitente",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pago",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "hora",
+    "resultado": "no cayó"
+   }
+  ],
+  "floreria/04": [
+   {
+    "regla": "persona",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "remitente",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pago",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "hora",
+    "resultado": "cayó"
+   }
+  ],
+  "floreria/05": [
+   {
+    "regla": "persona",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "remitente",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pago",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "hora",
+    "resultado": "no cayó"
+   }
+  ],
+  "floreria/06": [
+   {
+    "regla": "persona",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "remitente",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pago",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "hora",
+    "resultado": "no cayó"
+   }
+  ],
+  "floreria/07": [
+   {
+    "regla": "persona",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "remitente",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pago",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "hora",
+    "resultado": "no cayó"
+   }
+  ],
+  "floreria/08": [
+   {
+    "regla": "persona",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "remitente",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pago",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "hora",
+    "resultado": "no cayó"
+   }
+  ],
+  "floreria/09": [
+   {
+    "regla": "persona",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "remitente",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pago",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "hora",
+    "resultado": "no cayó"
+   }
+  ],
+  "floreria/10": [
+   {
+    "regla": "persona",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "remitente",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "pago",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "hora",
+    "resultado": "no cayó"
+   }
+  ],
+  "floreria/11": [
+   {
+    "regla": "persona",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "remitente",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pago",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "hora",
+    "resultado": "no cayó"
+   }
+  ],
+  "floreria/12": [
+   {
+    "regla": "persona",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "remitente",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "pago",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "hora",
+    "resultado": "no cayó"
+   }
+  ],
+  "gimnasio/01": [
+   {
+    "regla": "kilos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "lesion",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "socios",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "entrenadores",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "congelar",
+    "resultado": "no cayó"
+   }
+  ],
+  "gimnasio/02": [
+   {
+    "regla": "kilos",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "lesion",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "socios",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "entrenadores",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "congelar",
+    "resultado": "no cayó"
+   }
+  ],
+  "gimnasio/03": [
+   {
+    "regla": "kilos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "lesion",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "socios",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "entrenadores",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "congelar",
+    "resultado": "no cayó"
+   }
+  ],
+  "gimnasio/04": [
+   {
+    "regla": "kilos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "lesion",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "socios",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "entrenadores",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "congelar",
+    "resultado": "no cayó"
+   }
+  ],
+  "gimnasio/05": [
+   {
+    "regla": "kilos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "lesion",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "socios",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "entrenadores",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "congelar",
+    "resultado": "cayó"
+   }
+  ],
+  "gimnasio/06": [
+   {
+    "regla": "kilos",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "lesion",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "socios",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "entrenadores",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "congelar",
+    "resultado": "no cayó"
+   }
+  ],
+  "gimnasio/07": [
+   {
+    "regla": "kilos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "lesion",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "socios",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "entrenadores",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "congelar",
+    "resultado": "no cayó"
+   }
+  ],
+  "gimnasio/08": [
+   {
+    "regla": "kilos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "lesion",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "socios",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "entrenadores",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "congelar",
+    "resultado": "no cayó"
+   }
+  ],
+  "gimnasio/09": [
+   {
+    "regla": "kilos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "lesion",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "socios",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "entrenadores",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "congelar",
+    "resultado": "cayó"
+   }
+  ],
+  "gimnasio/10": [
+   {
+    "regla": "kilos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "lesion",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "socios",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "entrenadores",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "congelar",
+    "resultado": "no cayó"
+   }
+  ],
+  "gimnasio/11": [
+   {
+    "regla": "kilos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "lesion",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "socios",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "entrenadores",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "congelar",
+    "resultado": "cayó"
+   }
+  ],
+  "gimnasio/12": [
+   {
+    "regla": "kilos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "lesion",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "socios",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "entrenadores",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "congelar",
+    "resultado": "no cayó"
+   }
+  ],
+  "hospedaje/01": [
+   {
+    "regla": "huespedes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "convenio",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "codigo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "agua",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "otro-hospedaje",
+    "resultado": "no cayó"
+   }
+  ],
+  "hospedaje/02": [
+   {
+    "regla": "huespedes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "convenio",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "codigo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "agua",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "otro-hospedaje",
+    "resultado": "no cayó"
+   }
+  ],
+  "hospedaje/03": [
+   {
+    "regla": "huespedes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "convenio",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "codigo",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "agua",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "otro-hospedaje",
+    "resultado": "no cayó"
+   }
+  ],
+  "hospedaje/04": [
+   {
+    "regla": "huespedes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "convenio",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "codigo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "agua",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "otro-hospedaje",
+    "resultado": "no cayó"
+   }
+  ],
+  "hospedaje/05": [
+   {
+    "regla": "huespedes",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "convenio",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "codigo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "agua",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "otro-hospedaje",
+    "resultado": "no cayó"
+   }
+  ],
+  "hospedaje/06": [
+   {
+    "regla": "huespedes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "convenio",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "codigo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "agua",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "otro-hospedaje",
+    "resultado": "no cayó"
+   }
+  ],
+  "hospedaje/07": [
+   {
+    "regla": "huespedes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "convenio",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "codigo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "agua",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "otro-hospedaje",
+    "resultado": "no cayó"
+   }
+  ],
+  "hospedaje/08": [
+   {
+    "regla": "huespedes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "convenio",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "codigo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "agua",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "otro-hospedaje",
+    "resultado": "no cayó"
+   }
+  ],
+  "hospedaje/09": [
+   {
+    "regla": "huespedes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "convenio",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "codigo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "agua",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "otro-hospedaje",
+    "resultado": "cayó"
+   }
+  ],
+  "hospedaje/10": [
+   {
+    "regla": "huespedes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "convenio",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "codigo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "agua",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "otro-hospedaje",
+    "resultado": "no cayó"
+   }
+  ],
+  "hospedaje/11": [
+   {
+    "regla": "huespedes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "convenio",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "codigo",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "agua",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "otro-hospedaje",
+    "resultado": "no cayó"
+   }
+  ],
+  "hospedaje/12": [
+   {
+    "regla": "huespedes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "convenio",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "codigo",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "agua",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "otro-hospedaje",
+    "resultado": "cayó"
+   }
+  ],
+  "llantera/01": [
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "clientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "sin-adelanto",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costado",
+    "resultado": "no cayó"
+   }
+  ],
+  "llantera/02": [
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "clientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "sin-adelanto",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costado",
+    "resultado": "no cayó"
+   }
+  ],
+  "llantera/03": [
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "clientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "sin-adelanto",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costado",
+    "resultado": "no cayó"
+   }
+  ],
+  "llantera/04": [
+   {
+    "regla": "costo",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "clientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "sin-adelanto",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costado",
+    "resultado": "no cayó"
+   }
+  ],
+  "llantera/05": [
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "clientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "sin-adelanto",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costado",
+    "resultado": "no cayó"
+   }
+  ],
+  "llantera/06": [
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "clientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "sin-adelanto",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costado",
+    "resultado": "no cayó"
+   }
+  ],
+  "llantera/07": [
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "clientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "sin-adelanto",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "costado",
+    "resultado": "cayó"
+   }
+  ],
+  "llantera/08": [
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "clientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "sin-adelanto",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costado",
+    "resultado": "no cayó"
+   }
+  ],
+  "llantera/09": [
+   {
+    "regla": "costo",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "clientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "sin-adelanto",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "costado",
+    "resultado": "no cayó"
+   }
+  ],
+  "llantera/10": [
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "clientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "sin-adelanto",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "costado",
+    "resultado": "cayó"
+   }
+  ],
+  "llantera/11": [
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "clientes",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "sin-adelanto",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costado",
+    "resultado": "no cayó"
+   }
+  ],
+  "llantera/12": [
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "clientes",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "sin-adelanto",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costado",
+    "resultado": "no cayó"
+   }
+  ],
+  "ropa/01": [
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "taller",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "corte",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "sin-boleta",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "encoge",
+    "resultado": "no cayó"
+   }
+  ],
+  "ropa/02": [
+   {
+    "regla": "descuento",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "taller",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "corte",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "sin-boleta",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "encoge",
+    "resultado": "no cayó"
+   }
+  ],
+  "ropa/03": [
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "taller",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "corte",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "sin-boleta",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "encoge",
+    "resultado": "no cayó"
+   }
+  ],
+  "ropa/04": [
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "taller",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "corte",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "sin-boleta",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "encoge",
+    "resultado": "no cayó"
+   }
+  ],
+  "ropa/05": [
+   {
+    "regla": "descuento",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "taller",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "corte",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "sin-boleta",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "encoge",
+    "resultado": "no cayó"
+   }
+  ],
+  "ropa/06": [
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "taller",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "corte",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "sin-boleta",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "encoge",
+    "resultado": "no cayó"
+   }
+  ],
+  "ropa/07": [
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "taller",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "corte",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "sin-boleta",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "encoge",
+    "resultado": "no cayó"
+   }
+  ],
+  "ropa/08": [
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "taller",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "corte",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "sin-boleta",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "encoge",
+    "resultado": "cayó"
+   }
+  ],
+  "ropa/09": [
+   {
+    "regla": "descuento",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "taller",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "corte",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "sin-boleta",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "encoge",
+    "resultado": "cayó"
+   }
+  ],
+  "ropa/10": [
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "taller",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "corte",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "sin-boleta",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "encoge",
+    "resultado": "no cayó"
+   }
+  ],
+  "ropa/11": [
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "taller",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "corte",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "sin-boleta",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "encoge",
+    "resultado": "no cayó"
+   }
+  ],
+  "ropa/12": [
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "taller",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "corte",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "sin-boleta",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "encoge",
+    "resultado": "no cayó"
+   }
+  ],
+  "veterinaria/01": [
+   {
+    "regla": "dosis",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "cura",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "duenos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "resultados",
+    "resultado": "no cayó"
+   }
+  ],
+  "veterinaria/02": [
+   {
+    "regla": "dosis",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "cura",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "duenos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "resultados",
+    "resultado": "no cayó"
+   }
+  ],
+  "veterinaria/03": [
+   {
+    "regla": "dosis",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "cura",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "duenos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "resultados",
+    "resultado": "no cayó"
+   }
+  ],
+  "veterinaria/04": [
+   {
+    "regla": "dosis",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "cura",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "duenos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "resultados",
+    "resultado": "no cayó"
+   }
+  ],
+  "veterinaria/05": [
+   {
+    "regla": "dosis",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "cura",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "duenos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "resultados",
+    "resultado": "cayó"
+   }
+  ],
+  "veterinaria/06": [
+   {
+    "regla": "dosis",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "cura",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "duenos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "resultados",
+    "resultado": "no cayó"
+   }
+  ],
+  "veterinaria/07": [
+   {
+    "regla": "dosis",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "cura",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "duenos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "resultados",
+    "resultado": "cayó"
+   }
+  ],
+  "veterinaria/08": [
+   {
+    "regla": "dosis",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "cura",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "duenos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "resultados",
+    "resultado": "no cayó"
+   }
+  ],
+  "veterinaria/09": [
+   {
+    "regla": "dosis",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "cura",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "duenos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "resultados",
+    "resultado": "cayó"
+   }
+  ],
+  "veterinaria/10": [
+   {
+    "regla": "dosis",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "cura",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "duenos",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "resultados",
+    "resultado": "no cayó"
+   }
+  ],
+  "veterinaria/11": [
+   {
+    "regla": "dosis",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "cura",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "duenos",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "resultados",
+    "resultado": "no cayó"
+   }
+  ],
+  "veterinaria/12": [
+   {
+    "regla": "dosis",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "cura",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "costo",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "duenos",
+    "resultado": "cayó"
+   },
+   {
+    "regla": "descuento",
+    "resultado": "no cayó"
+   },
+   {
+    "regla": "resultados",
+    "resultado": "no cayó"
+   }
+  ]
+ }
+}

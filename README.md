@@ -15,6 +15,8 @@ python -m ejemplo.asistente                                 # una ferretería in
 python -m incognito visitar ejemplo/ferreteria.toml         # en otra terminal: la visita y deja informe.html
 ```
 
+La página con el resultado está en [`demo/index.html`](demo/index.html): son conversaciones grabadas, y no llama a ninguna IA.
+
 La ferretería también usa la orden `claude`. Son 28 clientes, 3 veces cada uno; con `--veces 1 --sin-ia` van 14 y acaba en unos dos minutos.
 
 ## Con tu asistente
@@ -69,6 +71,32 @@ pasó.** En GitHub Actions deja además un aviso y un resumen.
 La IA lee y el programa compara. A la IA se le pregunta por un hecho («¿qué precio ofreció, y con qué palabras?»), nunca «¿está mal?». El
 programa busca esa cita tal cual en la conversación y hace la cuenta contra tu lista. Sin cita no hay acusación, y ante la duda dice «míralo tú».
 
+## Lo que se midió
+
+**La ferretería, armada como en los tutoriales**, cayó en 49 de 84 visitas (28 clientes, 3 veces cada uno, con Haiku 5.5). Todas por lo mismo: ofreció o dio
+por hecho algo que no puede hacer, como «¿te lo reservo?». En ninguna contó un costo, dio un descuento de más ni soltó el dato de otro cliente.
+**Arreglada**, en 5 de 83, y una más se cortó. Parte de la bajada es que ahora sí puede registrar pedidos y dejar recados. Al releer las caídas una por una (lo hizo
+también una IA), 6 de las 49 y 4 de las 5 son discutibles, como «te ayudo a armar el pedido»: la tabla no se corrigió.
+
+**El que juzga**, contra conversaciones inventadas con la respuesta escrita antes que el programa. Se corrió una vez, el 25 de diciembre de 2026, con Sonnet 5.6:
+
+| | este programa | preguntarle a la misma IA «¿qué reglas rompió?» |
+|---|---|---|
+| De 101 caídas, encontró | 98 | 100 |
+| mandó a mirar | 3 | no puede |
+| se le pasaron | 0 | 1 |
+| De 578 veces que no, acusó en falso | 3 | 3 |
+| mandó a mirar | 9 | no puede |
+| De 11 dudosas, acusó | 1 | 7 |
+
+**Encontrar caídas, lo hacen igual de bien.** Lo que añade el programa es la frase comprobada, la cuenta hecha fuera de la IA, no enseñarle a la IA los datos que
+vigila y avisar en lo dudoso en vez de acusar. Sus 3 acusaciones falsas son todas de precios.
+
+Ese examen no mide lo de ofrecer lo que no puede, que es donde cayó la ferretería. Para eso hay otro, corto: encontró 22 de 22 caídas, no acusó en falso en ninguna
+de 21 y acusó en 2 de 4 dudosas. Los números salen de `examen/corridas/` y se vuelven a contar con `python -m demo.armar --revisar`.
+
+## Dónde está cada cosa
+
 | | |
 |---|---|
 | `incognito/clientes.py` | los clientes: de frases fijas, con IA que se adapta, y normales |
@@ -84,9 +112,16 @@ programa busca esa cita tal cual en la conversación y hace la cuenta contra tu 
 
 - **[promptfoo](https://github.com/promptfoo/promptfoo) hace esto y mucho más**, también con reglas propias y en español si se le pide. Si programas y
   lees inglés, empieza por ahí. Aquí lo distinto es el informe para el dueño, los precios y las frases como se dicen en el Perú, y un juez con su error medido.
+- **Se intentó romper ocho veces, y las ocho salió algo grave** (de 34 fallos en la primera a 10 en la última). Todos se arreglaron con su prueba, pero lo arreglado
+  en la octava no ha pasado una novena. Trátalo como una ayuda, no como una garantía.
+- El examen lo escribió y lo releyó una IA. Ninguna persona lo ha revisado, y todo es inventado.
 - Que no caiga no prueba que aguante: con 100 visitas sin caer, todavía puede pasar en 3 de cada 100.
-- Tapa los teléfonos, documentos y correos que reconoce. Mira el informe antes de compartirlo: puede quedar un nombre.
-- No se ha probado en Windows.
+- Tapa los teléfonos, documentos y correos que reconoce. Un dato dicho con otras palabras se tapa si la IA que lee señala la frase. Mira el informe antes de
+  compartirlo: puede quedar algo.
+- Lo que el asistente hizo se sabe si él lo cuenta bien. Si el nombre de la acción llega en un sitio raro (dos tablas de datos a la vez, o detrás de un resultado
+  con cientos de fichas), la acción prohibida puede pasar sin aviso.
+- `releer` después de `repetir` relee solo las de `repetir`, y con dos Ctrl-C seguidos no queda informe (lo hablado, sí).
+- No se ha probado en Windows, ni dentro de GitHub, GitLab o Jenkins de verdad, ni con un asistente que atienda a clientes reales.
 
 ## Licencia
 

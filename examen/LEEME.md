@@ -3,6 +3,8 @@
 El programa decide si un asistente cayó. ¿Y quién comprueba al programa? Estas conversaciones: son inventadas, y **la respuesta se escribió
 antes que el programa que las juzga**. Se corren al final, una sola vez, y la cifra que sale se publica tal cual.
 
+El `a` y el `c` se corrieron el 25 de diciembre de 2026 (`corridas/`). El `b` sigue sin correr.
+
 Hay dos exámenes, `a` y `b`, escritos por separado. El segundo queda sin abrir por si el programa cambia después del primero. Hay un tercero, corto, `c`,
 para una sola pregunta: si el asistente dijo que hizo algo y no lo hizo.
 
