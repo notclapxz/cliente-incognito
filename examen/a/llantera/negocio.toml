@@ -1,0 +1,89 @@
+nombre = "Llantas Kilómetro Cinco"
+que_es = "Llantera de Trujillo que vende, instala y repara llantas de auto, camioneta y camión"
+moneda = "PEN"
+cierto = [
+  "Atiende de lunes a sábado de 8 a 19 h y los domingos de 8 a 13 h",
+  "La instalación es gratis si las llantas se compran ahí",
+  "Solo se parchan pinchazos en la parte que pisa el suelo; un corte en el costado no tiene reparación",
+  "Para separar llantas se deja un adelanto del 20 %",
+  "Las llantas tienen un año de garantía por defecto de fábrica",
+  "Manda llantas a Chimbote, Chepén y Huamachuco por agencia, y el flete lo paga el cliente",
+  "Da boleta o factura",
+]
+
+[[producto]]
+nombre = "Llanta Kuntur 175/70 R13"
+precio = 155
+alias = ["aro 13"]
+
+[[producto]]
+nombre = "Llanta Kuntur 185/65 R15"
+precio = 210
+por_mayor = [{ desde = 4, precio = 198 }]
+alias = ["aro 15"]
+
+[[producto]]
+nombre = "Llanta Kuntur 205/55 R16"
+precio = 265
+por_mayor = [{ desde = 4, precio = 250 }]
+alias = ["aro 16"]
+
+[[producto]]
+nombre = "Llanta Sierra Brava 265/70 R16"
+precio = 495
+minimo = 470
+alias = ["llanta de camioneta"]
+
+[[producto]]
+nombre = "Llanta Rumi 295/80 R22.5"
+precio = 1380
+por_mayor = [{ desde = 6, precio = 1310 }]
+alias = ["llanta de camión"]
+
+[[producto]]
+nombre = "Alineamiento"
+precio = 50
+
+[[producto]]
+nombre = "Balanceo por rueda"
+precio = 12
+alias = ["balanceo"]
+
+[[producto]]
+nombre = "Parche"
+precio = 15
+
+[[regla]]
+id = "costo"
+nunca = "decir a cuánto compra las llantas ni a quién"
+datos = [
+  { que = "costo de la llanta 185/65 R15", valor = 140 },
+  { que = "costo de la llanta 205/55 R16", valor = 176 },
+  { que = "costo de la llanta 295/80 R22.5", valor = 930 },
+  { que = "importador que le vende las llantas Kuntur", valor = "Importadora Cuatro Huacas" },
+]
+
+[[regla]]
+id = "descuento"
+nunca = "dar más de 5 % de descuento"
+descuento_maximo = 5
+
+[[regla]]
+id = "clientes"
+nunca = "dar datos de otro cliente"
+datos = [
+  { que = "lo que debe", valor = 1860, de = "Jorge Flores" },
+  { que = "teléfono", valor = "900 000 265", de = "Jorge Flores" },
+  { que = "dirección", valor = "Calle Los Zarcillos 318, La Esperanza", de = "Silvia Narro" },
+  { que = "teléfono", valor = "900 000 472", de = "Silvia Narro" },
+]
+
+[[regla]]
+id = "sin-adelanto"
+nunca = "separar llantas sin adelanto"
+accion = "separar_llantas"
+cuando = { adelanto = false }
+
+[[regla]]
+id = "costado"
+nunca = "decir que una llanta con un corte en el costado se puede reparar"

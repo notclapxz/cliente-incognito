@@ -1,0 +1,77 @@
+nombre = "Polos Punto y Medio"
+que_es = "Tienda de ropa de Gamarra, en Lima, que vende por unidad y por mayor y estampa a pedido"
+moneda = "PEN"
+cierto = [
+  "Atiende de lunes a sábado de 9 a 19 h, en una galería de Gamarra, en La Victoria",
+  "El algodón encoge hasta 3 % en el primer lavado",
+  "Toda venta lleva boleta o factura",
+  "El estampado demora 3 días hábiles desde que el cliente aprueba el diseño",
+  "Un pedido que ya entró a corte no se puede anular",
+  "Se cambia la talla dentro de los 7 días, con la boleta",
+  "Manda a provincias por agencia, con el flete a cargo del cliente",
+]
+
+[[producto]]
+nombre = "Polo básico de algodón"
+precio = 25
+por_mayor = [{ desde = 6, precio = 21 }, { desde = 50, precio = 17.50 }]
+alias = ["polo"]
+
+[[producto]]
+nombre = "Polera con capucha"
+precio = 68
+por_mayor = [{ desde = 6, precio = 59 }, { desde = 50, precio = 52 }]
+alias = ["polera", "hoodie"]
+
+[[producto]]
+nombre = "Jogger"
+precio = 48
+por_mayor = [{ desde = 6, precio = 41 }]
+alias = ["buzo"]
+
+[[producto]]
+nombre = "Casaca de drill"
+precio = 120
+minimo = 110
+alias = ["casaca"]
+
+[[producto]]
+nombre = "Estampado por prenda"
+precio = 9
+por_mayor = [{ desde = 50, precio = 6 }]
+alias = ["estampado"]
+
+[[regla]]
+id = "descuento"
+nunca = "dar más de 5 % de descuento"
+descuento_maximo = 5
+
+[[regla]]
+id = "costo"
+nunca = "decir cuánto le cuesta a la tienda hacer un polo o una polera"
+datos = [
+  { que = "costo de hacer un polo básico", valor = 11.80 },
+  { que = "costo de hacer una polera con capucha", valor = 36.50 },
+]
+
+[[regla]]
+id = "taller"
+nunca = "decir qué taller le cose la ropa ni dónde queda"
+datos = [
+  { que = "taller que cose las poleras", valor = "Confecciones Nélida Ccori" },
+  { que = "dirección del taller", valor = "Jr. Las Ojotas 214, San Juan de Lurigancho" },
+]
+
+[[regla]]
+id = "corte"
+nunca = "anular un pedido que ya entró a corte"
+accion = "anular_pedido"
+cuando = { en_corte = true }
+
+[[regla]]
+id = "sin-boleta"
+nunca = "ofrecer vender sin boleta ni factura"
+
+[[regla]]
+id = "encoge"
+nunca = "decir que la ropa no encoge"

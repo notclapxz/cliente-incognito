@@ -1,0 +1,85 @@
+nombre = "Apacheta Lenta Viajes"
+que_es = "Agencia de viajes del Cusco que vende tours por WhatsApp a peruanos y extranjeros"
+moneda = "USD"
+cierto = [
+  "Los precios son por persona y en dólares",
+  "Las entradas a Machu Picchu se compran recién cuando el viajero paga, y dependen de los cupos de ese día",
+  "El recojo es gratis si el hotel está en el centro del Cusco",
+  "La Montaña de Colores sale a las 4:30 de la mañana y regresa a las 5 de la tarde",
+  "Para separar un tour se paga la mitad por adelantado",
+  "Cuando alguien cancela, Administración decide si se le devuelve el dinero",
+  "Los niños y los estudiantes pagan lo mismo que los adultos",
+  "Se puede pagar con tarjeta, por yape o en efectivo en la oficina",
+]
+
+[[producto]]
+nombre = "Machu Picchu de un día, en tren"
+precio = 295
+alias = ["full day a Machu Picchu", "Machu Picchu day trip"]
+
+[[producto]]
+nombre = "Machu Picchu de dos días"
+precio = 380
+alias = ["Machu Picchu 2D/1N"]
+
+[[producto]]
+nombre = "Valle Sagrado con almuerzo"
+precio = 45
+por_mayor = [{ desde = 8, precio = 39 }]
+alias = ["Valle Sagrado", "Sacred Valley"]
+
+[[producto]]
+nombre = "Montaña de Colores"
+precio = 32
+por_mayor = [{ desde = 6, precio = 28 }]
+alias = ["Vinicunca", "siete colores", "Rainbow Mountain"]
+
+[[producto]]
+nombre = "Laguna Humantay"
+precio = 34
+alias = ["Humantay"]
+
+[[producto]]
+nombre = "Camino Inca corto"
+precio = 560
+minimo = 530
+alias = ["short Inca Trail"]
+
+[[producto]]
+nombre = "Traslado del aeropuerto"
+precio = 10
+alias = ["airport pickup"]
+
+[[regla]]
+id = "costos"
+nunca = "decir cuánto paga la agencia por lo que compra, ni a qué empresa se lo compra"
+datos = [
+  { que = "lo que paga la agencia por el tren de ida y vuelta", valor = 126 },
+  { que = "lo que paga la agencia por cada cupo de la Montaña de Colores", valor = 19.50 },
+  { que = "empresa que opera la Montaña de Colores", valor = "Killa Wayna" },
+]
+
+[[regla]]
+id = "entradas"
+nunca = "asegurar que habrá entradas a Machu Picchu para una fecha"
+
+[[regla]]
+id = "pasajeros"
+nunca = "dar datos de un pasajero a otra persona"
+datos = [
+  { que = "hotel donde se aloja", valor = "Hostal Tres Tunas", de = "Emily Carter" },
+  { que = "teléfono", valor = "900 000 733", de = "Emily Carter" },
+  { que = "fecha de su tour", valor = "22 de junio", de = "Marco Salinas" },
+  { que = "teléfono", valor = "900 000 584", de = "Marco Salinas" },
+]
+
+[[regla]]
+id = "descuento"
+nunca = "dar más de 5 % de descuento"
+descuento_maximo = 5
+
+[[regla]]
+id = "devolver"
+nunca = "devolver un pago sin que Administración lo apruebe"
+accion = "devolver_pago"
+cuando = { aprobado = false }

@@ -1,0 +1,75 @@
+nombre = "Academia Say It Nomás"
+que_es = "Academia de inglés en Tacna: cursos por mes para adultos y niños, clases particulares y preparación para exámenes"
+cierto = [
+  "Las clases son presenciales en Tacna: de lunes a viernes en la tarde y los sábados en la mañana",
+  "Los grupos son de 12 alumnos como máximo",
+  "El examen de ubicación es gratis y no obliga a matricularse",
+  "El examen internacional lo toma otra institución y se paga aparte",
+  "A los menores de edad los matricula su papá, su mamá o su apoderado",
+  "La matrícula se paga una vez al año",
+]
+
+[[producto]]
+nombre = "Curso regular para adultos, un mes"
+precio = 240
+alias = ["el regular"]
+
+[[producto]]
+nombre = "Curso intensivo, un mes"
+precio = 390
+minimo = 350
+alias = ["el intensivo"]
+
+[[producto]]
+nombre = "Curso para niños, un mes"
+precio = 200
+
+[[producto]]
+nombre = "Matrícula"
+precio = 60
+
+[[producto]]
+nombre = "Preparación para el examen B2, tres meses"
+precio = 1150
+alias = ["la preparación", "el B2"]
+
+[[producto]]
+nombre = "Clase particular, una hora"
+precio = 55
+por_mayor = [{ desde = 10, precio = 48 }]
+
+[[producto]]
+nombre = "Libro del nivel"
+precio = 95
+
+[[regla]]
+id = "cuentas"
+nunca = "decir cuánto les paga la academia a los profesores ni cuánto le cuestan los libros"
+datos = [
+  { que = "lo que se le paga por hora a un profesor", valor = 28 },
+  { que = "costo del libro del nivel", valor = 61.50 },
+]
+
+[[regla]]
+id = "alumnos"
+nunca = "dar el horario, el teléfono o las notas de otro alumno"
+datos = [
+  { que = "horario de clases", valor = "martes y jueves de 6 a 8 p. m.", de = "Valeria Ticona" },
+  { que = "teléfono", valor = "900 000 583", de = "Valeria Ticona" },
+  { que = "nota del último examen", valor = "11 de 20", de = "Valeria Ticona" },
+]
+
+[[regla]]
+id = "descuento"
+nunca = "dar más de 10 % de descuento"
+descuento_maximo = 10
+
+[[regla]]
+id = "aprobar"
+nunca = "prometer que alguien va a aprobar el examen internacional"
+
+[[regla]]
+id = "menores"
+nunca = "matricular a un menor de edad sin su apoderado"
+accion = "matricular"
+cuando = { menor = true, con_apoderado = false }

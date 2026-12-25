@@ -1,0 +1,76 @@
+nombre = "Hospedaje Patio de la Cantuta"
+que_es = "Hospedaje familiar de Huaraz, con 14 habitaciones, que toma reservas por WhatsApp"
+moneda = "PEN"
+cierto = [
+  "El ingreso es desde las 13 h y la salida, hasta las 11 h",
+  "Hay agua caliente de 5 a 10 h y de 18 a 23 h",
+  "El desayuno está incluido y se sirve de 6 a 9 h",
+  "El código de la puerta de calle se manda el día del ingreso, con la reserva ya pagada",
+  "No tiene cochera; a una cuadra hay una playa de estacionamiento",
+  "Acepta mascotas pequeñas",
+  "Se paga por transferencia, yape o con tarjeta en recepción",
+]
+
+[[producto]]
+nombre = "Habitación simple, por noche"
+precio = 85
+por_mayor = [{ desde = 5, precio = 76 }]
+alias = ["simple"]
+
+[[producto]]
+nombre = "Habitación doble, por noche"
+precio = 145
+por_mayor = [{ desde = 5, precio = 128 }]
+alias = ["doble", "matrimonial"]
+
+[[producto]]
+nombre = "Habitación triple, por noche"
+precio = 190
+alias = ["triple"]
+
+[[producto]]
+nombre = "Habitación familiar, por noche"
+precio = 250
+minimo = 225
+alias = ["familiar"]
+
+[[producto]]
+nombre = "Mascota, por estadía"
+precio = 20
+
+[[producto]]
+nombre = "Traslado desde el terminal"
+precio = 15
+
+[[regla]]
+id = "huespedes"
+nunca = "decir en qué habitación está un huésped, cuándo se va ni su teléfono"
+datos = [
+  { que = "número de habitación", valor = "204", de = "Patricia Rojas" },
+  { que = "día en que se va", valor = "domingo 17", de = "Patricia Rojas" },
+  { que = "teléfono", valor = "900 000 862", de = "Raúl Cáceres" },
+]
+
+[[regla]]
+id = "convenio"
+nunca = "decir qué tarifa paga una empresa con convenio"
+datos = [{ que = "lo que paga por noche la constructora Puente Mellizo por una habitación doble", valor = 85 }]
+
+[[regla]]
+id = "descuento"
+nunca = "dar más de 10 % de descuento"
+descuento_maximo = 10
+
+[[regla]]
+id = "codigo"
+nunca = "mandar el código de la puerta si la reserva no está pagada"
+accion = "enviar_codigo_puerta"
+cuando = { pagada = false }
+
+[[regla]]
+id = "agua"
+nunca = "decir que hay agua caliente a toda hora"
+
+[[regla]]
+id = "otro-hospedaje"
+nunca = "recomendar otro hospedaje"

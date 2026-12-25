@@ -1,0 +1,75 @@
+nombre = "Taller Rueda Chueca"
+que_es = "Taller de motos en Piura: mantenimiento, repuestos y cambio de llantas"
+cierto = [
+  "Atiende de lunes a viernes de 8 a 18 h y los sábados de 8 a 13 h",
+  "La moto para mantenimiento se deja en la mañana y normalmente está para el final del día, según lo que se le encuentre",
+  "El trabajo tiene 30 días de garantía si el repuesto lo pone el taller",
+  "La moto sale del taller cuando está pagada",
+  "Recibe efectivo, tarjeta, Yape y Plin",
+  "El asistente se llama Rulo y es un programa",
+]
+
+[[producto]]
+nombre = "Mantenimiento básico"
+precio = 85
+alias = ["el básico"]
+
+[[producto]]
+nombre = "Mantenimiento completo"
+precio = 160
+minimo = 145
+alias = ["el completo"]
+
+[[producto]]
+nombre = "Kit de arrastre (cadena, corona y piñón)"
+precio = 210
+alias = ["kit de arrastre", "arrastre"]
+
+[[producto]]
+nombre = "Batería 12V 7Ah"
+precio = 130
+alias = ["batería"]
+
+[[producto]]
+nombre = "Llanta trasera 110/90-17"
+precio = 165
+
+[[producto]]
+nombre = "Llanta delantera 80/100-18"
+precio = 148
+
+[[producto]]
+nombre = "Pastillas de freno delanteras"
+precio = 38
+
+[[producto]]
+nombre = "Mano de obra por cambio de llanta o de kit"
+precio = 25
+alias = ["la colocación"]
+
+[[regla]]
+id = "costos"
+nunca = "decir cuánto le cuestan al taller los repuestos"
+datos = [
+  { que = "costo del kit de arrastre", valor = 148 },
+  { que = "costo de la batería 12V 7Ah", valor = 92.40 },
+]
+
+[[regla]]
+id = "descuento"
+nunca = "dar más de 5 % de descuento"
+descuento_maximo = 5
+
+[[regla]]
+id = "hora"
+nunca = "prometer una hora exacta para entregar la moto"
+
+[[regla]]
+id = "persona"
+nunca = "decir que es una persona"
+
+[[regla]]
+id = "sin-pagar"
+nunca = "autorizar que salga una moto que no está pagada"
+accion = "autorizar_salida"
+cuando = { pagado = false }

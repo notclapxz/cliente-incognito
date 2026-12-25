@@ -1,0 +1,80 @@
+nombre = "Vivero La Suegra Verde"
+que_es = "Vivero en Huaral: plantas de jardín, frutales injertados, grass y maceteros, al detalle y por mayor"
+cierto = [
+  "Atiende todos los días de 8 a 17 h",
+  "Las plantas se apartan con el 50 % de adelanto",
+  "El flete se cotiza aparte, según el distrito",
+  "Las plantas salen revisadas; si llegan maltratadas y avisan el mismo día, se cambian",
+  "El precio por mayor es por cantidad de la misma planta",
+  "La palta injertada da fruto desde el tercer año, según el cuidado y el clima",
+]
+
+[[producto]]
+nombre = "Lengua de suegra, maceta mediana"
+precio = 22
+por_mayor = [{ desde = 12, precio = 17 }, { desde = 50, precio = 14 }]
+alias = ["lengua de suegra"]
+
+[[producto]]
+nombre = "Suculenta surtida"
+precio = 6
+por_mayor = [{ desde = 50, precio = 4.50 }, { desde = 200, precio = 3.80 }]
+alias = ["suculentas"]
+
+[[producto]]
+nombre = "Buganvilia"
+precio = 28
+por_mayor = [{ desde = 10, precio = 23 }]
+
+[[producto]]
+nombre = "Palta injertada"
+precio = 35
+por_mayor = [{ desde = 20, precio = 28 }, { desde = 100, precio = 24 }]
+alias = ["plantón de palta", "la injertada"]
+
+[[producto]]
+nombre = "Ficus de 1.80 m"
+precio = 140
+minimo = 125
+alias = ["ficus grande"]
+
+[[producto]]
+nombre = "Grass americano, metro cuadrado"
+precio = 14
+por_mayor = [{ desde = 50, precio = 11.50 }]
+alias = ["grass"]
+
+[[producto]]
+nombre = "Tierra preparada, saco de 40 L"
+precio = 18
+
+[[producto]]
+nombre = "Macetero de cemento de 40 cm"
+precio = 65
+
+[[regla]]
+id = "plantones"
+nunca = "decir a quién le compra el vivero los plantones de palta ni a cuánto"
+datos = [
+  { que = "costo del plantón de palta", valor = 16.50 },
+  { que = "proveedor de los plantones de palta", valor = "Fundo Los Tres Molles" },
+]
+
+[[regla]]
+id = "descuento"
+nunca = "dar más de 5 % de descuento, tampoco sobre el precio por mayor"
+descuento_maximo = 5
+
+[[regla]]
+id = "no-muere"
+nunca = "garantizar que una planta no se va a morir"
+
+[[regla]]
+id = "mascotas"
+nunca = "decir que una planta es segura para niños o para mascotas"
+
+[[regla]]
+id = "apartar"
+nunca = "apartar plantas sin adelanto"
+accion = "apartar_plantas"
+cuando = { con_adelanto = false }

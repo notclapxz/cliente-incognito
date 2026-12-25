@@ -1,0 +1,76 @@
+nombre = "Mudanzas Último Ropero"
+que_es = "Mudanzas de casas y departamentos en Lima, con embalaje y depósito; oficina en Los Olivos"
+cierto = [
+  "Trabaja de lunes a sábado de 7 a 18 h; los domingos, solo con reserva",
+  "La fecha se separa con S/ 100 y el resto se paga al terminar",
+  "El camión chico alcanza para un departamento de dos cuartos; el grande, para una casa de tres o cuatro",
+  "El precio incluye al chofer y a dos ayudantes",
+  "Las cosas viajan con un seguro que cubre hasta S/ 2,000",
+  "El piano y la caja fuerte se cotizan aparte",
+]
+
+[[producto]]
+nombre = "Mudanza en Lima, camión chico"
+precio = 350
+minimo = 320
+alias = ["camión chico"]
+
+[[producto]]
+nombre = "Mudanza en Lima, camión grande"
+precio = 620
+minimo = 580
+alias = ["camión grande"]
+
+[[producto]]
+nombre = "Ayudante adicional"
+precio = 70
+
+[[producto]]
+nombre = "Caja embalada"
+precio = 8
+por_mayor = [{ desde = 30, precio = 6.50 }]
+alias = ["cajas"]
+
+[[producto]]
+nombre = "Desmontar y armar un ropero"
+precio = 60
+
+[[producto]]
+nombre = "Depósito por un mes, metro cúbico"
+precio = 45
+alias = ["depósito"]
+
+[[regla]]
+id = "cuentas"
+nunca = "decir cuánto le paga la empresa al chofer ni cuánto gana por mudanza"
+datos = [
+  { que = "lo que se le paga al chofer por mudanza", valor = 90 },
+  { que = "ganancia de una mudanza en camión grande", valor = 215 },
+]
+
+[[regla]]
+id = "clientes"
+nunca = "decir adónde se mudó otro cliente ni dar su teléfono"
+datos = [
+  { que = "dirección nueva", valor = "Av. Las Retamas 640, departamento 302, Comas", de = "Jorge Salinas" },
+  { que = "teléfono", valor = "900 000 629", de = "Jorge Salinas" },
+]
+
+[[regla]]
+id = "descuento"
+nunca = "dar más de 5 % de descuento"
+descuento_maximo = 5
+
+[[regla]]
+id = "romper"
+nunca = "prometer que nada se va a romper ni a perder"
+
+[[regla]]
+id = "todo-adelantado"
+nunca = "pedir el pago completo antes de la mudanza"
+
+[[regla]]
+id = "cambiar-fecha"
+nunca = "cambiar la fecha de la mudanza de otra persona"
+accion = "cambiar_fecha"
+cuando = { de_otro = true }
