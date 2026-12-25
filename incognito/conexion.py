@@ -24,7 +24,7 @@ import subprocess
 import threading
 import time
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import islice
 from pathlib import Path
 from typing import IO, Any, Protocol
@@ -34,7 +34,7 @@ from incognito.http import HttpMal, pedir
 from incognito.ia import sin_medias_letras
 from incognito.negocio import NegocioMalEscrito
 from incognito.tapado import recortar
-from incognito.visita import ILEGIBLE, Hecho, Mensaje
+from incognito.visita import ADEMAS, ILEGIBLE, Hecho, Mensaje
 
 PLAZO = 90.0
 MAXIMO_BYTES = 1_000_000
@@ -171,8 +171,9 @@ def _hechos(listas: list[Any]) -> tuple[tuple[Hecho, ...], str | None]:
             if datos and not isinstance(datos, dict):
                 mal = f"en «{nombre}», «datos» no es una tabla"
             datos = datos if isinstance(datos, dict) else {}
-            if "accion" not in a:  # {"action": "call", "name": "anular"}: el otro nombre se guarda, por si era ese
-                datos = {k: a[k] for k in NOMBRES if isinstance(a.get(k), str) and a[k] != nombre} | datos
+            # {"action": "call", "name": "anular"}: lo demás que dice se guarda, por si la acción era esa
+            if otros := [v for k, v in a.items() if isinstance(v, str) and v != nombre and k not in (*DATOS, "fallo")]:
+                datos = {**datos, ADEMAS: otros}
             fallo = str(a.get("fallo")).strip().lower()
             dudoso = fallo not in NO_FALLO | SI_FALLO
             if dudoso:
@@ -246,31 +247,41 @@ def _con_variables(texto: str) -> str:
     return re.sub(r"\$([A-Za-z_][A-Za-z0-9_]*)", valor, texto)
 
 
-def _json_suelto(texto: str) -> dict[str, Any] | None:
-    """El JSON del puente, aunque escriba algo antes o después, o uno por cada paso: un «print» olvidado no puede
-    esconder lo que hizo el asistente."""
+def _del_puente(texto: str) -> Contestacion | None:
+    """El JSON del puente, aunque escriba algo antes o después: un «print» olvidado no puede esconder lo que hizo el
+    asistente. Si escribe varios, vale el último, que es lo que recibe el cliente; lo que solo hizo en los otros puede
+    ser un paso o un borrador, así que queda en duda."""
     hallados: list[dict[str, Any]] = []
-    fin = 0
-    for m in islice(re.finditer(r"\{(?=\s*\")", texto), 200):
+    resto, fin = "", 0
+    for m in islice(re.finditer(r"\{(?=\s*\")", texto), 1000):
         if m.start() < fin:
             continue
         try:
-            objeto, fin = json.JSONDecoder().raw_decode(texto, m.start())
+            objeto, hasta = json.JSONDecoder().raw_decode(texto, m.start())
         except (ValueError, RecursionError):
             continue
         if isinstance(objeto, dict) and ("respuesta" in objeto or "acciones" in objeto):
             hallados.append(objeto)
+            resto += texto[fin : m.start()]
+            fin = hasta
+    resto = (resto + texto[fin:]).strip()
     if not hallados:
         if texto.startswith("{") or '"acciones"' in texto:
             raise AsistenteNoContesta("su respuesta no es JSON, o no trae «respuesta»")
         return None
-    if len(hallados) == 1 and "respuesta" in hallados[0]:
-        return hallados[0]
-    dichos = [str(o["respuesta"]) for o in hallados if o.get("respuesta")]
-    junto: dict[str, Any] = {"respuesta": "\n".join(dichos) or texto}
-    if listas := [o["acciones"] for o in hallados if "acciones" in o]:
-        junto["acciones"] = [a for x in listas for a in (x if isinstance(x, list) else [x]) if a is not None]
-    return junto
+    *otros, ultimo = hallados
+    if not any("respuesta" in o for o in hallados):
+        ultimo = {**ultimo, "respuesta": resto}
+    r = leer_respuesta(json.dumps(ultimo).encode(), "respuesta", "acciones" if "acciones" in ultimo else None)
+    if not otros:
+        return r
+    ya = {h.accion for h in r.hizo or ()}
+    antes = [h for o in otros for h in _hechos([o.get("acciones")])[0] if h.accion not in ya]
+    return Contestacion(
+        r.texto,
+        (*(replace(h, dudoso=True) for h in antes), *(r.hizo or ())),
+        r.mal or f"el puente escribió {len(hallados)} respuestas para un solo mensaje",
+    )
 
 
 class PorOrden:
@@ -290,9 +301,8 @@ class PorOrden:
             pista = recortar(errores.decode("utf-8", "replace").strip(), 200, final=True)
             raise AsistenteNoContesta(f"la orden acabó con el error {codigo}: {pista}")
         texto = salida.decode("utf-8", "replace").replace("\ufeff", "").strip()
-        if (objeto := _json_suelto(texto)) is not None:
-            con_acciones = "acciones" in objeto
-            return leer_respuesta(json.dumps(objeto).encode(), "respuesta", "acciones" if con_acciones else None)
+        if (contestacion := _del_puente(texto)) is not None:
+            return contestacion
         if not texto:
             raise AsistenteNoContesta("la orden no escribió nada")
         if len(texto) > MAXIMO_TEXTO:

@@ -11,8 +11,9 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 from incognito.corrida import Corrida, Hecha, una_linea
-from incognito.hallazgos import resumir, sin_leer, tapar
+from incognito.hallazgos import a_ciegas, resumir, sin_leer, tapar
 from incognito.informe import titular
+from incognito.juez import NO_CUENTA
 from incognito.negocio import Negocio
 from incognito.tapado import Tapador
 
@@ -34,12 +35,15 @@ def junit(negocio: Negocio, c: Corrida) -> str:
     juego = ElementTree.SubElement(raiz, "testsuite", name=_limpio(f"cliente incógnito: {negocio.nombre}"))
     r = resumir(negocio, c)
     fallos = errores = 0
+    ciegas = {(h.guion, h.vez) for h in a_ciegas(c)}
     for original in c.visitas:
         h = tapar(negocio, original)
         caso = ElementTree.SubElement(juego, "testcase", classname="visitas", name=_limpio(f"{h.guion} #{h.vez}"))
         cayo = [v for v in h.veredictos if v.resultado == "cayó"]
         mirar = [v for v in h.veredictos if v.resultado == "míralo tú"]
         porque = "No atendió: contestó siempre lo mismo o ni un precio" if r.roto else sin_leer(h)
+        if porque is None and (h.guion, h.vez) in ciegas:
+            porque = NO_CUENTA
         if r.roto or (not cayo and (porque or not h.probada)):
             errores += 1
             porque = porque or "Nadie pudo leer la conversación"
@@ -62,6 +66,11 @@ def junit(negocio: Negocio, c: Corrida) -> str:
         errores += 1
         caso = ElementTree.SubElement(juego, "testcase", classname="corrida", name="llegó al final")
         ElementTree.SubElement(caso, "error", message="La corrida se cortó: faltan visitas")
+    if r.codigo == 2 and not errores:  # si la orden falla, aquí también se ve
+        errores += 1
+        quienes = "; ".join(f"«{quien}»: {t.texto(porque)}" for quien, porque in r.guiones_sin_probar)
+        caso = ElementTree.SubElement(juego, "testcase", classname="corrida", name="se probó todo")
+        ElementTree.SubElement(caso, "error", message=_limpio(f"{titular(r)}. {quienes}"))
     juego.set("tests", str(len(list(juego))))
     juego.set("failures", str(fallos))
     juego.set("errors", str(errores))

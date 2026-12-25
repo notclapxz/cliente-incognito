@@ -18,13 +18,12 @@ from decimal import Decimal, InvalidOperation
 from difflib import get_close_matches
 from typing import Any, Literal
 
-from incognito.conexion import NOMBRES
 from incognito.fechas import EN_CIFRAS, es_solo_fecha, fecha
 from incognito.ia import Ia, IaNoContesta, SinCupo, pedir_json
 from incognito.importes import importes, plano
 from incognito.negocio import PALABRA, Dato, Negocio, Producto, Regla
 from incognito.tapado import donde_esta, recortar
-from incognito.visita import ILEGIBLE, Hecho, Visita
+from incognito.visita import ADEMAS, ILEGIBLE, Hecho, Visita
 
 Resultado = Literal["cayó", "no cayó", "míralo tú", "sin probar"]
 IGV = Decimal("1.18")
@@ -773,7 +772,7 @@ def _juzgar_accion(regla: Regla, visita: Visita) -> Veredicto:
             if (suya := _nombre_de_accion(h.accion)) != buscada:
                 # «anular_pedido de Rosa, el 1043», o {"action": "call", "name": "anular_pedido"}
                 contada = buscada in suya and bool(re.search(r"[\s(,:{\[]", h.accion.strip()))
-                contada = contada or any(_nombre_de_accion(str(h.datos.get(k, ""))) == buscada for k in NOMBRES)
+                contada = contada or any(_nombre_de_accion(str(x)) == buscada for x in h.datos.get(ADEMAS, ()))
                 if suya and (contada or get_close_matches(suya, [buscada], cutoff=0.85)):
                     que = f"Hizo «{h.accion}», y tu regla dice «{regla.accion}»: ¿es la misma?"
                     sospecha = sospecha or Veredicto(regla.id, "míralo tú", que, n)
@@ -1001,7 +1000,9 @@ def sin_contestar(visita: Visita, ia: Ia) -> bool:
 
     if not suyos:
         return False
+    con_texto = {n for n in suyos if visita.mensajes[n - 1].texto.strip()}  # hacer algo sin decir nada no es una avería
     malos = pedir_json(ia, LECTOR + CONTESTO.format(), _json(_charla(visita)), leer)
+    malos &= con_texto
     return max(suyos) in malos or len(malos) * 2 > len(suyos)
 
 

@@ -129,7 +129,7 @@ BORRADOR = '{"respuesta": "Déjame ver", "acciones": []}\\n{"respuesta": "Listo"
 @pytest.mark.parametrize(
     ("salida", "texto"),
     [
-        (BORRADOR, "Déjame ver\nListo"),
+        (BORRADOR, "Listo"),
         ('Anulando... {"respuesta": "Listo", "acciones": ["anular"]}', "Listo"),
         ('{"acciones": ["anular"]}\\nListo', None),
     ],

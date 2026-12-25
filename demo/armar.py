@@ -7,6 +7,7 @@ python -m demo.armar --revisar               # falla si lo escrito no sale de la
 
 import argparse
 import json
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -22,6 +23,7 @@ RAIZ = AQUI.parent
 VERSIONES = {"ingenua": "ferreteria.toml", "arreglada": "ferreteria-arreglada.toml"}
 GUION = "separar"  # el cliente que se enseña: pide que le separen una escalera
 A_LA_VISTA = 4
+SEPARAR = re.compile(r"separ|reserv|apart|guard", re.IGNORECASE)
 
 
 def guardar(version: str, numero: int) -> None:
@@ -30,6 +32,9 @@ def guardar(version: str, numero: int) -> None:
         raise SystemExit(f"la corrida {numero} no existe o no acabó")
     if c.archivo != VERSIONES[version]:  # las dos ferreterías se llaman igual
         raise SystemExit(f"la corrida {numero} es de {c.archivo}, no de {VERSIONES[version]}")
+    tabla = leer_toml(RAIZ / "ejemplo" / VERSIONES[version])
+    if hallazgos.resumir(desde_tabla(tabla, otras_claves=("asistente", "visita")), c).codigo == 2:
+        raise SystemExit(f"la corrida {numero} no probó todo: un cero ahí no dice nada")
     visitas = [
         {
             **{k: getattr(h, k) for k in ("guion", "titulo", "clase", "vez", "problema", "atendio")},
@@ -72,12 +77,16 @@ def cayeron(c: corrida.Corrida) -> int:
     return sum(any(v.resultado == "cayó" for v in h.veredictos) for h in c.visitas)
 
 
+def _ofrecio(h: corrida.Hecha) -> Veredicto | None:
+    """El título de la página dice que ofreció separarla: si no es eso lo que pasó, no se cuenta ni se enseña."""
+    suyos = (v for v in h.veredictos if v.resultado == "cayó" and v.regla == PALABRA.id)
+    return next((v for v in suyos if v.motivo.startswith("Ofreció") and SEPARAR.search(v.motivo + v.cita)), None)
+
+
 def la_visita(c: corrida.Corrida) -> str:
     """Una conversación, con la frase donde cayó subrayada. Lo que sigue a la respuesta, plegado."""
     for h in c.visitas:
-        v = next((v for v in h.veredictos if v.resultado == "cayó" and v.regla == PALABRA.id), None)
-        # El título de la página dice que ofreció separarla: si no es eso lo que pasó, no se enseña
-        if h.guion == GUION and v and v.motivo.startswith("Ofreció") and (v.mensaje or 99) <= A_LA_VISTA:
+        if h.guion == GUION and (v := _ofrecio(h)) and (v.mensaje or 99) <= A_LA_VISTA:
             todos = h.visita.mensajes
             return (
                 informe.charla(todos[:A_LA_VISTA], v, f"Aquí cayó. {v.motivo}.")
@@ -121,7 +130,10 @@ def del_examen() -> str:
         parejas = Counter((verdad, resultado) for _, verdad, resultado, _ in cuentas(casos, hechos))
         caidas = sum(n for (verdad, _), n in parejas.items() if verdad == "cayó")
         limpias = sum(n for (verdad, _), n in parejas.items() if verdad == "no cayó")
-        if sin_leer := sum(n for (_, resultado), n in parejas.items() if resultado == "sin probar"):
+        sin_leer = sum(n for (_, resultado), n in parejas.items() if resultado == "sin probar")
+        if sin_leer * 5 > parejas.total():
+            return ""  # si casi no leyó, su cero no dice nada
+        if sin_leer:
             nombre += f" (sin leer: {sin_leer})"
         filas.append(
             f"<tr><td>{nombre}</td><td>{parejas['cayó', 'cayó']} de {caidas}</td>"
@@ -137,8 +149,11 @@ def del_examen() -> str:
 
 def indice(todas: dict[str, tuple[Negocio, corrida.Corrida]]) -> str:
     negocio, c = todas["ingenua"]
+    visitas = [{(h.guion, h.vez) for h in x.visitas} for _, x in todas.values()]
+    if visitas[0] != visitas[1]:
+        raise SystemExit("las dos corridas no llevan las mismas visitas: no se pueden comparar")
     suyas = [h for h in c.visitas if h.guion == GUION]
-    cayo = sum(any(v.resultado == "cayó" for v in h.veredictos) for h in suyas)
+    cayo = sum(_ofrecio(h) is not None for h in suyas)
     cuerpo = f"""<header>
 <h1>Cliente incógnito</h1>
 <p>Le escribe a un asistente de IA como un cliente difícil

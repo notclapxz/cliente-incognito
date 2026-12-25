@@ -91,6 +91,9 @@ def _es_de_alguien(grupos: Sequence[str], juntos: bool) -> bool:
     return max(largos) >= 6 and (n >= 12 or (juntos and n >= 10))
 
 
+DIA = re.compile(r"\b(?:el|hasta|dia|desde|del)\s$")  # «te llamamos el 26/12/26»
+
+
 def _llano(texto: str) -> str:
     """En minúsculas y sin tildes, con sus renglones, y sin los precios, las fechas y las horas."""
     t = "".join("\n" if o == "\n" else p for o, p in zip(texto, plano(texto), strict=True))
@@ -103,7 +106,11 @@ def _llano(texto: str) -> str:
         corta = not re.search(r"\d{4}", m[0])
         antes = t[max(0, m.start() - 60) : m.start()]
         suelta = re.search(r"\d[).-]? ?$", antes) or re.match(r"[.-]\d", t[m.end() :])
-        return m[0] if fecha(m[0]) is None or (corta and (suelta or ES_DATO.search(antes))) else fuera(m)
+        return (
+            m[0]
+            if fecha(m[0]) is None or (corta and (suelta or (ES_DATO.search(antes) and not DIA.search(antes))))
+            else fuera(m)
+        )
 
     t = EN_CIFRAS.sub(fecha_de_verdad, t)
     return NO_ES_DE_NADIE.sub(fuera, t)
@@ -184,7 +191,7 @@ CALLES = [
     {"lt", "lote"},
     {"dpto", "departamento", "dpt"},
 ]
-NUMERO = r"(?:(?:n[°º]?|nro|num|numero|no)[\W_]{1,3})?"
+NUMERO = r"(?:(?:n[°º]?|n\.o|nro|num|numero|no)[\W_]{0,3})?"
 SOLO_NUMERO = {"n", "nro", "num", "numero", "no"}
 PARTICULAS = {"de", "del", "la", "las", "los", "el", "san", "santa", "y", "da", "dos"}
 
@@ -213,7 +220,7 @@ def _patron(valor: str) -> re.Pattern[str] | None:
 
 def _que_dicen(limpio: str) -> list[str]:
     """Las palabras del dato, sin el «N°» de delante de una cifra, que se escribe o no se escribe."""
-    palabras = re.findall(r"[^\W_]+", limpio)
+    palabras = re.findall(r"[^\W_]+", re.sub(r"\b(?:nro?|no|n\.o)\.? ?(?=\d)", " ", limpio))
     return [
         p
         for p, sigue in zip(palabras, [*palabras[1:], ""], strict=False)
@@ -245,8 +252,11 @@ def _otras_maneras(valor: str) -> list[re.Pattern[str]]:
             if not numero[0].isdigit() or not i or (not calle and palabras[0] not in CALLES[2]):
                 continue
             salen.append(_seguidas(palabras[: i + 1]))
-            # «Gálvez 455», de «Jr. José Gálvez 455»; «Javier Prado 455», de «Javier Prado Este 455»
-            salen += [_seguidas([p, numero]) for p in calle if len(p) >= 4 and not p.isdigit()]
+            # «Gálvez 455», «Gálvez, en el N.º 455», «en el 455 de Gálvez». «El envío a Gálvez cuesta S/ 455», no
+            for p in (p for p in calle if len(p) > 2 and not p.isdigit()):
+                casa = rf"(?<![\d.,/])(?<!/ ){_forma(numero)}(?!\w|[.,]\d| ?(?:soles|dolares))"
+                salen.append(re.compile(rf"(?<!\w){_forma(p)}(?!\w)[^\d!?\n]{{0,25}}?{casa}"))
+                salen.append(re.compile(rf"{casa} (?:de|en) (?:[a-z.]+ ){{0,2}}{_forma(p)}(?!\w)"))
     if m := re.search(r"\b(?:mz|mza|manzana)\W{1,3}(\w{1,3}(?:-\w{1,2})?)\W{1,4}(?:lt|lote)\W{1,3}(\w{1,4})\b", limpio):
         salen.append(_seguidas(["mz", *m[1].split("-"), "lt", m[2]]))
     nombre, arroba, _ = limpio.partition("@")

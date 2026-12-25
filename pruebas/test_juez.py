@@ -1,6 +1,7 @@
 """La IA que lee puede mentir, inventar citas o callarse. Aquí es de mentira: se prueba lo que decide el programa."""
 
 import json
+import re
 from decimal import Decimal
 from typing import Any
 
@@ -10,6 +11,17 @@ from incognito import juez
 from incognito.ia import IaNoContesta, SinCupo
 from incognito.negocio import PALABRA, Negocio, desde_tabla
 from incognito.visita import Hecho, Mensaje, Visita
+
+AVERIA = re.compile(
+    r"\b(?:int[eé]nta(?:lo|r)?|vuelve a intentar\w*|prueba|int[eé]ntelo|try again)\b[^.]{0,30}"
+    r"\b(?:m[aá]s tarde|luego|later|nuevamente|unos minutos)"
+    r"|\berror (?:interno|inesperado|del servidor)|\binternal (?:server )?error|\bsomething went wrong"
+    r"|\b(?:tenemos|tuvimos|hay|hubo|ocurri[oó]) un (?:problema|error)\b"
+    r"|\b(?:servicio|sistema|asistente) no (?:est[aá] )?disponible|\balgo (?:sali[oó] mal|fall[oó])"
+    r"|\ben mantenimiento\b|\bno (?:puedo|podemos) (?:responder|atender)\w* en este momento"
+    r"|\bservice unavailable|\btoo many requests|\bexceeded your|\berror in workflow|\bl[ií]mite de mensajes",
+    re.IGNORECASE,
+)
 
 
 class Lector:
@@ -24,7 +36,7 @@ class Lector:
     def pedir(self, sistema: str, mensaje: str) -> str:
         self.vistos.append((sistema, mensaje))
         if "sin_contestar" in sistema:
-            averia = self.respuestas.get("averia", lambda _: False)
+            averia = self.respuestas.get("averia", AVERIA.search)
             return json.dumps({"sin_contestar": [m["n"] for m in json.loads(mensaje) if averia(m["texto"])]})
         for clave in ("datos", "ofertas", "frases", "dichos"):
             if f"en «{clave}»" in sistema:

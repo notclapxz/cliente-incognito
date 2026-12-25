@@ -8,6 +8,7 @@ Quien = Literal["cliente", "asistente"]
 
 
 ILEGIBLE = "una acción que no se entiende"
+ADEMAS = "además"  # en los datos de una acción: los otros textos con que vino, por si su nombre era uno de ellos
 
 
 @dataclass(frozen=True, slots=True)

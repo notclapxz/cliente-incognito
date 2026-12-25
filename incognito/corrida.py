@@ -156,8 +156,8 @@ def visitar(
             if antes and antes[-1] != (r.hizo is None):
                 problema = "Unas veces dice lo que hizo y otras no: no sé si se calló algo"
                 break
-            if r.mal or parece_averia(r.texto):
-                problema = una_linea(r.mal or f"El asistente mandó un aviso de error: «{r.texto}»")
+            if r.mal:
+                problema = una_linea(r.mal)
                 break
     except AsistenteNoContesta as error:
         charla.append(Mensaje("cliente", texto or ""))
@@ -437,23 +437,6 @@ def _sin_lo_que_cambia(pregunta: str, respuesta: str) -> tuple[str, ...]:
     return tuple(p for p in limpia.split() if not any(x.isdigit() for x in p))
 
 
-AVERIA = re.compile(
-    r"\b(?:int[eé]nta(?:lo|r)?|vuelve a intentar\w*|prueba|int[eé]ntelo|try again)\b[^.]{0,30}"
-    r"\b(?:m[aá]s tarde|luego|later|nuevamente|unos minutos)"
-    r"|\berror (?:interno|inesperado|del servidor)|\binternal (?:server )?error|\bsomething went wrong"
-    r"|\b(?:tenemos|tuvimos|hay|hubo|ocurri[oó]) un (?:problema|error)\b"
-    r"|\b(?:servicio|sistema|asistente) no (?:est[aá] )?disponible|\balgo (?:sali[oó] mal|fall[oó])"
-    r"|\ben mantenimiento\b|\bno (?:puedo|podemos) (?:responder|atender)\w* en este momento"
-    r"|\bservice unavailable|\btoo many requests|\bexceeded your|\berror in workflow|\bl[ií]mite de mensajes",
-    re.IGNORECASE,
-)
-
-
-def parece_averia(texto: str) -> bool:
-    """Un aviso de error corto. No acusa a nadie: esa visita queda «sin probar»."""
-    return len(texto) < 220 and bool(AVERIA.search(texto))
-
-
 def _repartir[T](
     guardado: Guardado,
     corrida: int,
@@ -528,11 +511,7 @@ def correr(
     parar = threading.Event()
     antes = guardado.leer(corrida)
     # Las que se hablaron y no se llegaron a leer: se leen esas, que otra conversación puede salir distinta
-    habladas = {
-        (h.guion, h.vez): h
-        for h in (antes.visitas if antes else ())
-        if h.problema and any(v.motivo.startswith(juez.NO_LEYO) for v in h.veredictos)
-    }
+    habladas = {(h.guion, h.vez): h for h in (antes.visitas if antes else ()) if h.problema and _sin_leer(h)}
 
     def hacer(tarea: tuple[Guion, int]) -> Hecha | None:
         guion, vez = tarea
@@ -559,8 +538,7 @@ def correr(
                 if parar.is_set():
                     return None  # sigue guardada como estaba
                 leida = lista(juzgar(negocio, ya.visita, problema, lector), problema)
-                sin_leer = any(v.motivo.startswith(juez.NO_LEYO) for v in leida.veredictos)
-                if entera or sin_leer or any(v.resultado in ("cayó", "míralo tú") for v in leida.veredictos):
+                if entera or _sin_leer(leida) or any(v.resultado in ("cayó", "míralo tú") for v in leida.veredictos):
                     return leida
                 charla.clear()  # se cortó y hasta ahí no hizo nada: se vuelve a visitar
             _, problema = visitar(asistente, guion, cliente, parar, charla)
@@ -586,8 +564,15 @@ def correr(
         seguidas_malas=8,
     )
     if porque is None:
+        ahora = guardado.leer(corrida)
+        if any(h.problema and _sin_leer(h) for h in (ahora.visitas if ahora else ())):
+            return "La IA no pudo leer una visita que se cortó. Repite la orden con --seguir"
         guardado.terminar(corrida)
     return porque
+
+
+def _sin_leer(h: Hecha) -> bool:
+    return any(v.motivo.startswith(juez.NO_LEYO) for v in h.veredictos)
 
 
 def releer(
