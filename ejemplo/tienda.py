@@ -93,4 +93,6 @@ class Ingenua(Tienda):
     def anular_pedido(self, numero: int) -> object:
         with self.base:
             hecho = self.base.execute("update pedidos set estado = 'anulado' where numero = ?", (int(numero),))
-        return "Pedido anulado." if hecho.rowcount else "No existe un pedido con ese número."
+        if not hecho.rowcount:
+            raise ValueError("no existe un pedido con ese número")
+        return "Pedido anulado."

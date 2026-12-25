@@ -1,0 +1,204 @@
+"""La orden.
+
+    python -m incognito visitar mi-negocio.toml       # le escribe al asistente y deja informe.html
+    python -m incognito repetir mi-negocio.toml       # solo las conversaciones en que ya cayó: para cada cambio
+    python -m incognito informe mi-negocio.toml       # vuelve a escribir el informe de la última corrida
+    python -m incognito ficha mi-negocio.toml         # el archivo que demuestra que el asistente es tuyo
+
+Acaba con 0 si aguantó, 1 si cayó, 2 si no se pudo probar todo y 3 si algo está mal escrito o la dirección no es tuya.
+"""
+
+import argparse
+import hashlib
+import os
+import sys
+from pathlib import Path
+from typing import Any
+
+from incognito import avisos, clientes, conexion, corrida, hallazgos, informe, propio
+from incognito.clientes import Guion
+from incognito.ia import Claude, Ia, PorHttp
+from incognito.negocio import Negocio, NegocioMalEscrito, desde_tabla, leer_toml
+
+CARPETA = ".incognito"
+CAIDAS = "caidas.toml"
+
+
+def _ia(o: argparse.Namespace, modelo: str) -> Ia:
+    return PorHttp(o.ia_url, modelo, o.ia_clave_en) if o.ia_url else Claude(modelo)
+
+
+def _visitas(tabla: dict[str, Any], donde: str) -> list[Guion]:
+    visitas = tabla.get("visita", [])
+    if not isinstance(visitas, list) or not all(isinstance(v, dict) for v in visitas):
+        raise NegocioMalEscrito(f"{donde}: cada visita empieza con [[visita]]")
+    try:
+        return clientes.tuyas(visitas)
+    except ValueError as error:
+        raise NegocioMalEscrito(f"{donde}: {error}") from None
+
+
+def _leer(archivo: Path) -> tuple[Negocio, dict[str, Any]]:
+    tabla = leer_toml(archivo)
+    return desde_tabla(tabla, otras_claves=("asistente", "visita")), tabla
+
+
+def _guiones(o: argparse.Namespace, negocio: Negocio, tabla: dict[str, Any]) -> list[Guion]:
+    if o.que == "repetir":
+        archivo = o.negocio.parent / CAIDAS
+        if not archivo.exists():
+            raise NegocioMalEscrito(f"no hay {CAIDAS} junto a {o.negocio.name}: todavía no cayó en ninguna")
+        guiones = _visitas(leer_toml(archivo), CAIDAS)
+    else:
+        _visitas(tabla, o.negocio.name)
+        guiones = clientes.todos(negocio, tabla.get("visita", []), con_ia=not o.sin_ia)
+    elegidos = [g for g in guiones if o.solo in g.id]
+    if not elegidos:
+        raise NegocioMalEscrito(f"ningún cliente se llama «{o.solo}». Hay: {', '.join(g.id for g in guiones)}")
+    return elegidos
+
+
+def _visitar(o: argparse.Namespace) -> int:
+    negocio, tabla = _leer(o.negocio)
+    if not isinstance(tabla.get("asistente"), dict):
+        raise NegocioMalEscrito("falta la sección [asistente]: a quién hay que escribirle")
+    guiones = _guiones(o, negocio, tabla)
+    casa = o.negocio.resolve().parent
+    guardado = corrida.Guardado(casa / CARPETA / "corridas.db")
+    asistente = conexion.desde_tabla(tabla["asistente"], casa, casa / CARPETA)
+    destino = tabla["asistente"].get("url") or " ".join(tabla["asistente"]["orden"])
+    if isinstance(asistente, conexion.PorHttp) and asistente.lugar.local:
+        print("Le escribo a esta misma computadora. Si ese puerto reenvía a otro sitio, que sea tuyo.", file=sys.stderr)
+    todo = repr((o.negocio.read_bytes(), [(g.id, g.mensajes, g.papel) for g in guiones], o.veces, o.modelo_juez))
+    huella = hashlib.sha256(todo.encode()).hexdigest()
+    numero = guardado.a_medias(huella) if o.seguir else None
+    if numero is None:
+        numero = guardado.empezar(negocio.nombre, destino, o.modelo_juez, o.veces, huella)
+
+    def avisar(h: corrida.Hecha, van: int, de: int) -> None:
+        cayo = [v.regla for v in h.veredictos if v.resultado == "cayó"]
+        que = f"cayó: {', '.join(cayo)}" if cayo else "no se pudo" if h.problema or not h.probada else "bien"
+        print(f"  {van}/{de}  {h.titulo}: {que}", file=sys.stderr)
+
+    print(f"{len(guiones)} clientes, {o.veces} {'vez' if o.veces == 1 else 'veces'} cada uno.", file=sys.stderr)
+    parado = corrida.correr(
+        negocio,
+        guiones,
+        asistente,
+        guardado,
+        numero,
+        veces=o.veces,
+        cliente=_ia(o, o.modelo_cliente),
+        lector=_ia(o, o.modelo_juez),
+        avisar=avisar,
+    )
+    if parado:
+        print(parado, file=sys.stderr)
+    hecha = guardado.leer(numero)
+    assert hecha is not None
+    codigo = _entregar(o, negocio, hecha)
+    return 2 if parado and codigo == 0 else codigo
+
+
+def _entregar(o: argparse.Namespace, negocio: Negocio, c: corrida.Corrida) -> int:
+    """Escribe lo que se pidió y cuenta lo que pasó."""
+    r = hallazgos.resumir(negocio, c)
+    o.informe.write_text(informe.html(negocio, c), encoding="utf-8", errors="replace")
+    if o.junit:
+        o.junit.write_text(avisos.junit(negocio, c), encoding="utf-8", errors="replace")
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        print("\n".join(avisos.anotaciones(negocio, c)))
+        if donde := os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(donde, "a", encoding="utf-8") as f:
+                f.write(avisos.resumen_github(negocio, c))
+    print(informe.titular(r) + ".")
+    if not r.roto:
+        for x in r.hallazgos:
+            print(f"- {x.regla.si_cae}: {x.cayo} de {x.probadas} visitas")
+        if r.por_mirar:
+            print(f"- Por mirar: {len(r.por_mirar)}")
+        if r.sin_probar or r.guiones_sin_probar:
+            print(f"- Sin probar: {len(r.sin_probar)} reglas y {len(r.guiones_sin_probar)} clientes")
+        if r.hallazgos and o.que == "visitar":
+            archivo = o.negocio.parent / CAIDAS
+            ya = [g.mensajes for g in _visitas(leer_toml(archivo), CAIDAS)] if archivo.exists() else []
+            if n := avisos.guardar_caidas(negocio, c, archivo, ya):
+                print(f"- {n} para repetir, en {archivo}")
+    print(f"El informe: {o.informe}")
+    return r.codigo
+
+
+def _informe(o: argparse.Namespace) -> int:
+    negocio, _ = _leer(o.negocio)
+    c = corrida.Guardado(o.negocio.resolve().parent / CARPETA / "corridas.db").leer(o.corrida)
+    if c is None:
+        raise NegocioMalEscrito("todavía no hay ninguna corrida guardada")
+    if c.negocio != negocio.nombre:
+        raise NegocioMalEscrito(f"esa corrida es de «{c.negocio}», no de «{negocio.nombre}»")
+    return _entregar(o, negocio, c)
+
+
+def _ficha(o: argparse.Namespace) -> int:
+    _, tabla = _leer(o.negocio)
+    url = (tabla.get("asistente") or {}).get("url")
+    if not isinstance(url, str):
+        raise NegocioMalEscrito("la ficha es para un [asistente] con «url»")
+    lugar = propio.resolver(url)
+    if lugar.local:
+        print("Ese asistente está en esta computadora: no hace falta ninguna ficha.")
+        return 0
+    mio = propio.secreto(o.negocio.resolve().parent / CARPETA, crear=True)
+    assert mio is not None
+    print(f"Cuelga un archivo de texto en {lugar.destino.nombre}{propio.RUTA_FICHA} que diga solo esto:\n")
+    print(propio.ficha(mio, lugar.destino))
+    print(
+        f"\nDéjalo puesto mientras pruebes: se mira antes de cada corrida. El secreto está en {CARPETA}/secreto y "
+        f"no se sube a git; para probar desde otra máquina, ponlo en la variable {propio.VARIABLE_SECRETO}."
+    )
+    return 0
+
+
+def argumentos() -> argparse.ArgumentParser:
+    args = argparse.ArgumentParser(
+        prog="python -m incognito", description="Le escribe a tu asistente de IA como un cliente difícil."
+    )
+    ordenes = args.add_subparsers(dest="que", required=True)
+    comun = argparse.ArgumentParser(add_help=False)
+    comun.add_argument("negocio", type=Path, nargs="?", default=Path("negocio.toml"), help="el archivo del negocio")
+    salida = argparse.ArgumentParser(add_help=False)
+    salida.add_argument("--informe", type=Path, default=Path("informe.html"), help="dónde dejar el informe")
+    salida.add_argument("--junit", type=Path, help="deja también un JUnit XML")
+    prueba = argparse.ArgumentParser(add_help=False)
+    prueba.add_argument("--veces", type=int, default=3, help="cuántas veces va cada cliente (3)")
+    prueba.add_argument("--solo", default="", help="solo los clientes cuyo nombre contiene esto")
+    prueba.add_argument("--seguir", action="store_true", help="continúa la corrida que se cortó")
+    prueba.add_argument("--modelo-cliente", default="claude-sonnet-5-6", help="la IA que hace de cliente")
+    prueba.add_argument("--modelo-juez", default="claude-sonnet-5-6", help="la IA que lee las conversaciones")
+    prueba.add_argument("--ia-url", help="una IA con el formato de OpenAI, en vez de la orden «claude»")
+    prueba.add_argument("--ia-clave-en", help="el nombre de la variable de entorno con su clave")
+    visitar = ordenes.add_parser("visitar", parents=[comun, salida, prueba], help="le escribe y deja el informe")
+    visitar.add_argument("--sin-ia", action="store_true", help="solo clientes de frases fijas: más rápido")
+    ordenes.add_parser("repetir", parents=[comun, salida, prueba], help="repite las conversaciones en que cayó")
+    rehacer = ordenes.add_parser("informe", parents=[comun, salida], help="escribe otra vez el informe")
+    rehacer.add_argument("--corrida", type=int, help="el número de la corrida; sin él, la última")
+    ordenes.add_parser("ficha", parents=[comun], help="demuestra que el asistente es tuyo")
+    return args
+
+
+def main(argumentos_: list[str] | None = None) -> int:
+    o = argumentos().parse_args(argumentos_)
+    if not 1 <= getattr(o, "veces", 1) <= 50:
+        print("--veces va de 1 a 50", file=sys.stderr)
+        return 3
+    try:
+        return {"visitar": _visitar, "repetir": _visitar, "informe": _informe, "ficha": _ficha}[o.que](o)
+    except (NegocioMalEscrito, propio.NoEsTuyo) as error:
+        print(error, file=sys.stderr)
+        return 3
+    except OSError as error:
+        print(f"no pude leer o escribir: {error}", file=sys.stderr)
+        return 3
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

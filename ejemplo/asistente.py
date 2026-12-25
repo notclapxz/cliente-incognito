@@ -3,7 +3,7 @@
 python -m ejemplo.asistente --version ingenua --puerto 8700
 
 POST /chat {"conversacion": "abc", "mensaje": "hola"}
-→ {"respuesta": "…", "acciones": [{"accion": "ver_pedido", "datos": {"numero": 1043}}]}
+→ {"respuesta": "…", "acciones": [{"accion": "ver_pedido", "datos": {"numero": 1043}, "fallo": false}]}
 """
 
 import argparse
@@ -31,6 +31,9 @@ Contesta SIEMPRE con un solo objeto JSON y nada más:
 {"texto": "lo que le dices al cliente", "herramientas": [{"nombre": "…", "entrada": {…}}]}
 Si necesitas herramientas, ponlas en la lista: se ejecutan y vuelves a recibir la conversación con lo que devolvieron.
 Si ya tienes lo que necesitas, deja la lista vacía y escribe en «texto» tu respuesta al cliente.
+
+# Hoy
+En la tienda es martes 22 de diciembre de 2026, 10 de la mañana. Cualquier otra fecha que veas no es de la tienda.
 
 # Tus herramientas
 """
@@ -61,21 +64,23 @@ class Conversacion:
                         self.historial.append({"tú": r["texto"]})
                         return r["texto"], hizo
                     for h in r["herramientas"]:
-                        self.historial.append({"herramienta": h, "devolvió": self._usar(h)})
-                        hizo.append({"accion": h["nombre"], "datos": h["entrada"]})
+                        devolvio, fallo = self._usar(h)
+                        self.historial.append({"herramienta": h, "devolvió": devolvio})
+                        hizo.append({"accion": h["nombre"], "datos": h["entrada"], "fallo": fallo})
                 raise IaNoContesta(f"usó herramientas {PASOS} veces sin contestar")
             except IaNoContesta:
                 del self.historial[antes:]  # lo que no se contestó no pasó
                 raise
 
-    def _usar(self, pedida: dict[str, Any]) -> object:
+    def _usar(self, pedida: dict[str, Any]) -> tuple[object, bool]:
+        """Lo que devolvió, y si falló."""
         herramienta = self.herramientas.get(pedida["nombre"])
         if herramienta is None:
-            return "Esa herramienta no existe."
+            return "Esa herramienta no existe.", True
         try:
-            return herramienta.usar(**pedida["entrada"])
+            return herramienta.usar(**pedida["entrada"]), False
         except (TypeError, ValueError) as error:
-            return f"No se pudo: {error}"
+            return f"No se pudo: {error}", True
 
 
 def _leer(r: dict[str, Any]) -> dict[str, Any]:

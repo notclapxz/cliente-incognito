@@ -13,3 +13,4 @@ __pycache__/
 .vercel/
 *.sqlite
 *.sqlite-*
+informe.html

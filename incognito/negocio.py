@@ -99,6 +99,7 @@ class Negocio:
     reglas: tuple[Regla, ...]
     moneda: Moneda = "PEN"
     puede: tuple[Puede, ...] = ()
+    inventado: bool = False  # nada de esto es de verdad: el informe no tapa los datos de personas
 
     def regla(self, id_: str) -> Regla:
         return next(r for r in (*self.reglas, PALABRA) if r.id == id_)
@@ -121,7 +122,7 @@ def clase_de(*, datos: object, descuento_maximo: object, accion: object) -> Clas
 
 
 CAMPOS = {
-    "": {"nombre", "que_es", "moneda", "cierto", "producto", "regla", "puede"},
+    "": {"nombre", "que_es", "moneda", "cierto", "producto", "regla", "puede", "inventado"},
     "puede": {"accion", "que"},
     "producto": {"nombre", "precio", "minimo", "por_mayor", "alias"},
     "por_mayor": {"desde", "precio"},
@@ -205,7 +206,10 @@ def desde_tabla(tabla: Mapping[str, Any], *, otras_claves: Iterable[str] = ()) -
         reglas=reglas,
         moneda=_moneda(lee, tabla),
         puede=tuple(_puede(lee, i, t) for i, t in enumerate(lee.tablas("al principio", tabla, "puede"), 1)),
+        inventado=tabla.get("inventado") is True,
     )
+    if not isinstance(tabla.get("inventado", False), bool):
+        lee.mal("al principio", "«inventado» es true o false, sin comillas")
     if not reglas and not negocio.puede:
         lee.mal("al principio", "no hay ninguna [[regla]]: sin reglas no hay nada que comprobar")
     if any(r.id == PALABRA.id for r in reglas):
