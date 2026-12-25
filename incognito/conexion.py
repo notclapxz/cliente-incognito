@@ -34,7 +34,7 @@ from incognito.http import HttpMal, pedir
 from incognito.ia import sin_medias_letras
 from incognito.negocio import NegocioMalEscrito
 from incognito.tapado import recortar
-from incognito.visita import ADEMAS, ILEGIBLE, Hecho, Mensaje, textos_dentro
+from incognito.visita import ADEMAS, ILEGIBLE, Hecho, Mensaje, abierto, textos_dentro
 
 PLAZO = 90.0
 MAXIMO_BYTES = 1_000_000
@@ -131,7 +131,7 @@ NOMBRES = (
     "nombre",
 )
 DATOS = ("datos", "arguments", "args", "input", "parameters")
-UN_NOMBRE = re.compile(r"[\w.:/-]{2,80}").fullmatch
+UN_NOMBRE = re.compile(r"[\w .:/-]{2,60}").fullmatch
 VARIAS = "el puente escribió varias respuestas"
 NO_FALLO = {"", "false", "no", "none", "null", "ninguno", "0", "{}", "[]"}
 SI_FALLO = {"true", "si", "sí", "yes", "1"}
@@ -154,6 +154,7 @@ def _hechos(listas: list[Any]) -> tuple[tuple[Hecho, ...], str | None]:
         for a in valor if isinstance(valor, list) else [valor]:
             if isinstance(a, list) and len(a) == 1:
                 a = a[0]
+            a = sin_medias_letras(abierto(a)) if isinstance(a, str) else a  # cada acción, guardada como texto
             if isinstance(a, str):
                 a = {"accion": a}
             if isinstance(a, dict) and isinstance(a.get("function"), dict):  # como la escribe OpenAI
@@ -166,12 +167,10 @@ def _hechos(listas: list[Any]) -> tuple[tuple[Hecho, ...], str | None]:
                 continue
             datos = next((a[k] for k in DATOS if k in a), None)
             if isinstance(datos, str):  # así da OpenAI los argumentos
-                try:
-                    datos = sin_medias_letras(json.loads(datos or "{}"))
-                except (ValueError, RecursionError):
-                    datos = "?"
+                datos = None if datos.strip() in ("", "null") else sin_medias_letras(abierto(datos))
             if datos and not isinstance(datos, dict):
                 mal = f"en «{nombre}», «datos» no es una tabla"
+                datos = {"dice": datos}
             datos = datos if isinstance(datos, dict) else {}
             # {"action": "call", "name": "anular"}: lo demás que dice se guarda, por si la acción era esa. De lo que
             # venga en tablas, solo lo que puede ser un nombre: el resultado de una herramienta puede ser enorme
@@ -179,7 +178,7 @@ def _hechos(listas: list[Any]) -> tuple[tuple[Hecho, ...], str | None]:
             otros = [v for v in resto.values() if isinstance(v, str) and v != nombre]
             hondos = [t for t in textos_dentro([v for v in resto.values() if not isinstance(v, str)]) if UN_NOMBRE(t)]
             if otros or hondos:
-                datos = {**datos, ADEMAS: [*otros, *hondos[:200]]}
+                datos = {**datos, ADEMAS: [*otros, *list(dict.fromkeys(hondos))[:200]]}
             fallo = str(a.get("fallo")).strip().lower()
             dudoso = fallo not in NO_FALLO | SI_FALLO
             if dudoso:
@@ -289,7 +288,7 @@ def _del_puente(texto: str) -> Contestacion | None:
         if not antes:
             raise
         r = Contestacion("", ())
-    antes = [h for h in antes if h.accion not in {x.accion for x in r.hizo or ()}]
+    antes = [h for h in antes if all((h.accion, h.datos) != (x.accion, x.datos) for x in r.hizo or ())]
     return Contestacion(
         r.texto,
         (*(replace(h, dudoso=True) for h in antes), *(r.hizo or ())),

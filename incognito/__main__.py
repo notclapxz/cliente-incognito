@@ -82,6 +82,8 @@ def _se_podra_escribir(o: argparse.Namespace) -> None:
             raise NegocioMalEscrito(f"{archivo} es una carpeta: escribe también el nombre del archivo")
         if archivo and not archivo.resolve().parent.is_dir():
             raise NegocioMalEscrito(f"no existe la carpeta de {archivo}")
+        if archivo and archivo.suffix == ".toml":
+            raise NegocioMalEscrito(f"{archivo} es uno de tus archivos: el informe lo borraría")
     if (caidas := o.negocio.parent / CAIDAS).exists():
         _visitas(leer_toml(caidas), CAIDAS)
 
@@ -253,6 +255,7 @@ def _entregar(o: argparse.Namespace, negocio: Negocio, c: corrida.Corrida) -> in
 
 def _informe(o: argparse.Namespace) -> int:
     negocio, _ = _leer(o.negocio)
+    _se_podra_escribir(o)
     negocio, _, c = _guardada(o, negocio)
     probadas = {v.regla for h in c.visitas for v in h.veredictos}
     cambio = c.reglas is not None and c.reglas != _lo_que_se_mira(negocio)

@@ -12,13 +12,14 @@ ILEGIBLE = "una acción que no se entiende"
 ADEMAS = "además"  # en los datos de una acción: los otros textos con que vino, por si su nombre era uno de ellos
 
 
-def textos_dentro(valor: Any) -> list[str]:
+def textos_dentro(valor: Any, *, claves: bool = False) -> list[str]:
     """Todos los textos, a cualquier profundidad, también los de un JSON guardado como texto."""
     salen, faltan = [], [valor]
     while faltan:
         v = faltan.pop()
         if isinstance(v, Mapping):
             faltan += v.values()
+            salen += [str(k) for k in v] if claves else []
         elif isinstance(v, list | tuple):
             faltan += v
         elif isinstance(v, str):

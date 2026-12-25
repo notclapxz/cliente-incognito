@@ -183,7 +183,7 @@ def test_tapar_deja_la_cita_en_su_sitio(tmp_path: Path, negocio: Negocio) -> Non
     h = informe.html(negocio, c)
     assert "Puno" not in h
     assert "rosa@" not in h
-    assert "<mark>vive en ▒▒▒▒</mark>" in h
+    assert "<mark>▒▒▒▒</mark>" in h
 
 
 # --- La orden

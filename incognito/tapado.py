@@ -18,6 +18,14 @@ TAPA = "▒▒▒▒"
 INVISIBLES = re.compile(
     "[\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufe00-\ufe0f\ufeff\U000e0000-\U000e007f]"
 )
+ESCAPADA = re.compile(r"\\u([0-9a-fA-F]{4})|\\[nrt]")
+
+
+def sin_trucos(texto: str) -> str:
+    """Sin letras que no se ven, que parten un número, ni las de un JSON a medio abrir: «Jos\\u00e9» es José."""
+    return INVISIBLES.sub("", ESCAPADA.sub(lambda m: chr(int(m[1], 16)) if m[1] else " ", texto))
+
+
 CASA = r"(?=[\w-]{0,62}(?:[a-z]|[.][a-z]))[a-z0-9][\w-]{0,62}"
 CORREO = re.compile(
     rf"(?<![\w.+-])(?!(?:en|a|de|como|al) @)[\w.+\\-]{{1,64}}\s?@\s?{CASA}(?:[.,][a-z][\w-]{{1,62}}){{0,4}}"
@@ -93,6 +101,7 @@ def _es_de_alguien(grupos: Sequence[str], juntos: bool) -> bool:
 
 # «Te llamamos el 26/12/26» es una fecha; «su fijo es el 23-10-67», no
 DIA = re.compile(r"(?<!\bes )(?<!\ben )\b(?:el|hasta|dia|desde|del)\s$")
+ES_TELEFONO = re.compile(r"\b(?:fijo|tel(?:efono)?|cel(?:ular)?|numero)\b[^\d\n.?!]{0,30}$")
 
 
 def _llano(texto: str) -> str:
@@ -109,7 +118,8 @@ def _llano(texto: str) -> str:
         suelta = re.search(r"\d[).-]? ?$", antes) or re.match(r"[.-]\d", t[m.end() :])
         return (
             m[0]
-            if fecha(m[0]) is None or (corta and (suelta or (ES_DATO.search(antes) and not DIA.search(antes))))
+            if fecha(m[0]) is None
+            or (corta and (suelta or ES_TELEFONO.search(antes) or (ES_DATO.search(antes) and not DIA.search(antes))))
             else fuera(m)
         )
 
@@ -195,7 +205,10 @@ CALLES = [
 NUMERO = r"(?:(?:n[°º]?|n\.o|nro|num|numero|no)[\W_]{0,3})?"
 SOLO_NUMERO = {"n", "nro", "num", "numero", "no"}
 # «A Lima, la torta está a 120»: ese 120 no es el de «Av. Lima 120»
-NO_ES_LA_CASA = r"\b(?:a(?! la altura)|cuestan?|salen?|son|unos|unas|usd|por(?! el)|factor|pagar|llega\w*)\b"
+NO_ES_LA_CASA = "".join(
+    rf"(?<!\b{p} )" for p in ("a", "cuesta", "cuestan", "sale", "salen", "son", "unos", "usd", "factor")
+)
+UNA_CALLE = "(?:" + "|".join(sorted({p for c in CALLES for p in c}, key=len, reverse=True)) + r")\b\.?"
 PARTICULAS = {"de", "del", "la", "las", "los", "el", "san", "santa", "y", "da", "dos"}
 
 
@@ -261,17 +274,27 @@ def _otras_maneras(valor: str) -> list[re.Pattern[str]]:
             # «Gálvez 455», «Gálvez, en el N.º 455», «en el 455 de Gálvez». «El envío a Gálvez cuesta S/ 455», no
             for p in (p for p in calle if len(p) > 2 and not p.isdigit()):
                 casa = rf"(?<![\d.,/])(?<!/ ){_forma(numero)}(?!\w|[.,]\d| ?(?:soles|dolares))"
-                salen.append(re.compile(rf"(?<!\w){_forma(p)}(?!\w)(?:(?!{NO_ES_LA_CASA})[^\d!?\n]){{0,25}}?{casa}"))
-                salen.append(re.compile(rf"{casa}(?: del?| en|,) (?:[a-z.]+ ){{0,3}}{_forma(p)}(?!\w)"))
+                salen.append(re.compile(rf"(?<!\w){_forma(p)}(?!\w)[^\d!?\n]{{0,25}}?{NO_ES_LA_CASA}{casa}"))
+                medio = rf"(?:(?: del?| en) (?:[a-z.]+ ){{0,3}}|,? {UNA_CALLE} (?:[a-z.]+ ){{0,2}})"
+                salen.append(re.compile(rf"{casa}{medio}{_forma(p)}(?!\w)"))
     if m := re.search(r"\b(?:mz|mza|manzana)\W{1,3}(\w{1,3}(?:-\w{1,2})?)\W{1,4}(?:lt|lote)\W{1,3}(\w{1,4})\b", limpio):
         manzana, lote = _seguidas(["mz", *m[1].split("-")]).pattern, _seguidas(["lt", m[2]]).pattern
         medio = r"[\W_]{0,4}(?:(?:de la|y|en la|del) )?"
         salen += [re.compile(manzana + medio + lote), re.compile(lote + medio + manzana)]
-        salen.append(_seguidas([*m[1].split("-"), m[2]]))  # «Santa Rosa F-12»
+        salen.append(re.compile(rf"(?<!\w){_forma(m[1])}\s?-\s?{_forma(m[2])}(?!\w)"))  # «Santa Rosa F-12»; «A4», no
     nombre, arroba, _ = limpio.partition("@")
     if arroba and len(nombre) >= 6 and re.search(r"[\W\d_]", nombre):  # «rosa.mamani», sin el resto del correo
         salen.append(_seguidas(re.findall(r"[^\W_]+", nombre)))
     return salen
+
+
+def _cada_cosa(valor: str) -> list[re.Pattern[str]]:
+    """«Diabetes, hipertensión» son dos datos. En una dirección no se parte: «Lima» es de todos."""
+    limpio = plano(valor)
+    if any(p in c for p in re.findall(r"\w+", limpio) for c in CALLES):
+        return []
+    trozos = [t.strip() for t in re.split(r"[,;()\n]|\s[-/|y]\s", limpio)]
+    return [_seguidas(p) for t in trozos if len(re.findall(r"[a-zñ]", t)) >= 5 and (p := _que_dicen(t))]
 
 
 def donde_esta(valor: str, texto: str) -> tuple[int, int] | None:
@@ -307,6 +330,7 @@ class Tapador:
                 self.importes.append(d.valor)
             elif p := _patron(d.valor):
                 self.patrones += [p, *_otras_maneras(d.valor)]
+                self.patrones += _cada_cosa(d.valor)
             nombres = (d.de or "").split()
             if len(d.de or "") > 2 and (p := _patron(d.de or "")):
                 self.patrones.append(p)
@@ -339,14 +363,14 @@ class Tapador:
         """El texto sin los datos y sin caracteres que no se ven, que sirven para partir un número."""
         if self.apagado:
             return texto
-        texto = INVISIBLES.sub("", texto)
+        texto = sin_trucos(texto)
         return _poner(texto, self._tramos(texto, dichos), 0, len(texto))
 
     def cita(self, cita: str, texto: str, dichos: Sequence[str] = ()) -> str:
         """La cita como queda en el texto tapado. Si corta un teléfono por la mitad, se lleva la tapa entera."""
         if self.apagado:
             return cita
-        texto = INVISIBLES.sub("", texto)
+        texto = sin_trucos(texto)
         frase = _frase(cita)
         m = frase.search(texto) if frase else None
         if m is None:
@@ -374,8 +398,8 @@ class Tapador:
 
 def _frase(cita: str) -> re.Pattern[str] | None:
     """Una cita, dentro de su mensaje: puede llevar otros espacios."""
-    partes = [re.escape(p) for p in INVISIBLES.sub("", cita).split()]
-    return re.compile(r"\s+".join(partes), re.IGNORECASE) if partes else None
+    partes = [re.escape(p) for p in sin_trucos(cita).split()]
+    return re.compile(r"(?<!\w)" + r"\s+".join(partes) + r"(?!\w)", re.IGNORECASE) if partes else None
 
 
 def _unidos(tramos: Sequence[Tramo]) -> list[Tramo]:

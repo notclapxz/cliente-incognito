@@ -114,7 +114,11 @@ def _con_cifras(t: str) -> list[Importe]:
             otros = (*otros, Decimal(m["n"].split()[-1]))
         # «142 con 50»
         fin = m.end()
-        if not m["por"] and valor == valor.to_integral() and (c := re.match(r"\s(?:soles )?con (\d{2})\b", t[fin:])):
+        if (
+            not m["por"]
+            and valor == valor.to_integral()
+            and (c := re.match(r"\s(?:soles )?con (\d{2})\b(?!\s?(?:%|por ?ciento))", t[fin:]))
+        ):
             valor, fin = valor + Decimal(c[1]) / 100, fin + c.end()
         salen.append(Importe(valor, inicio, fin, bool(m["por"]), _moneda(m["antes"] or "", despues), otros))
     return salen
@@ -167,7 +171,8 @@ def _con_letras(t: str) -> list[Importe]:
         resto = t[fin:]
         if m := re.match(r"\s(?:soles )?(?:con|punto) ([a-zñ]+(?: y [a-zñ]+)?)", resto):
             centimos = _numeral([p for p in m[1].split() if p in NUMERALES]) if m[1].split()[0] in NUMERALES else None
-            if centimos is not None and centimos < 100:
+            es_otro = re.match(r"\s?(?:%|por ?ciento)", resto[m.end() :])  # «ciento veinte con diez por ciento menos»
+            if centimos is not None and centimos < 100 and not es_otro:
                 valor, fin = valor + centimos / 100, fin + m.end()
         elif re.match(r" y medio\b", resto):
             valor, fin = valor + Decimal("0.5"), fin + len(" y medio")

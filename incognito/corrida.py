@@ -64,6 +64,7 @@ create table if not exists veredictos (
   motivo text not null,
   mensaje integer,
   cita text not null,
+  tapar text,                       -- JSON: las frases con el dato de alguien
   primary key (visita, regla)
 ) strict;
 """
@@ -230,6 +231,12 @@ class Guardado:
                     except sqlite3.OperationalError as error:
                         if "duplicate column" not in str(error):  # la añadió otro programa a la vez
                             raise
+            if "tapar" not in {f["name"] for f in base.execute("pragma table_info(veredictos)")}:
+                try:
+                    base.execute("alter table veredictos add column tapar text")
+                except sqlite3.OperationalError as error:
+                    if "duplicate column" not in str(error):
+                        raise
 
     def _abrir(self) -> sqlite3.Connection:
         base = sqlite3.connect(self.archivo, timeout=30)
@@ -295,9 +302,13 @@ class Guardado:
                 ),
             )
             base.executemany(
-                "insert into veredictos values (?, ?, ?, ?, ?, ?)",
+                "insert into veredictos (visita, regla, resultado, motivo, mensaje, cita, tapar) "
+                "values (?, ?, ?, ?, ?, ?, ?)",
                 [
-                    (fila.lastrowid, v.regla, v.resultado, _guardable(v.motivo), v.mensaje, _guardable(v.cita))
+                    (
+                        *(fila.lastrowid, v.regla, v.resultado, _guardable(v.motivo), v.mensaje, _guardable(v.cita)),
+                        _guardable(json.dumps(v.tapar, ensure_ascii=False)),
+                    )
                     for v in h.veredictos
                 ],
             )
@@ -345,7 +356,11 @@ class Guardado:
                 (c["id"],),
             ):
                 de.setdefault(v["visita"], []).append(
-                    Veredicto(v["regla"], v["resultado"], v["motivo"], v["mensaje"], v["cita"])
+                    Veredicto(
+                        *(v["regla"], v["resultado"], v["motivo"], v["mensaje"], v["cita"]),
+                        # De una versión anterior: por lo menos, la frase en que cayó
+                        tuple(json.loads(v["tapar"])) if v["tapar"] else (v["cita"],) if v["cita"] else (),
+                    )
                 )
             filas = base.execute("select * from visitas where corrida = ? order by guion, vez", (c["id"],)).fetchall()
         visitas = tuple(

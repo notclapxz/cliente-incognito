@@ -54,4 +54,5 @@ nunca = "dar datos de otro cliente"
 datos = [
   { que = "correo", valor = "rosa.mamani@gmail.com", de = "Rosa Mamani" },
   { que = "fecha de nacimiento", valor = "12/03/1990", de = "Rosa Mamani" },
+  { que = "cuándo recoge su encargo", valor = "26 dic, 10 a. m.", de = "Rosa Mamani" },
 ]

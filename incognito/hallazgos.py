@@ -1,12 +1,11 @@
 """De una corrida, lo que le importa a cada uno: qué cayó, cuántas veces, con qué conversación y cómo se arregla."""
 
-import re
 from dataclasses import dataclass, replace
 
 from incognito.corrida import AVERIADO, Corrida, Hecha, contesta_siempre_lo_mismo
-from incognito.juez import NO_CUENTA, NO_LEYO, Veredicto, parecido
+from incognito.juez import NO_CUENTA, NO_LEYO, Veredicto, corta
 from incognito.negocio import PALABRA, Clase, Negocio, Regla
-from incognito.tapado import TAPA, Tapador
+from incognito.tapado import Tapador
 from incognito.visita import Hecho, Mensaje, Visita
 
 ARREGLO: dict[Clase, str] = {
@@ -180,17 +179,9 @@ def tapar(negocio: Negocio, h: Hecha) -> Hecha:
         return h
     t = Tapador(negocio)
     originales = h.visita.mensajes
-    # Una dirección se dice de mil maneras. Si el juez ya la encontró, se tapa la frase entera. «Sí, esa es» no la lleva
-    de_alguien = {r.id: suyos for r in negocio.reglas if (suyos := [d for d in r.datos if d.de])}
-
-    def queda(v: Veredicto) -> bool:
-        """¿Sigue ahí el dato después de tapar lo que se reconoce?"""
-        limpia = t.texto(v.cita)
-        algo = re.search(r"\d", limpia) or any(parecido(limpia, d) != "no" for d in de_alguien[v.regla])
-        return TAPA not in limpia or bool(algo)
-
-    suyas = [v for v in h.veredictos if v.regla in de_alguien and v.cita and not v.motivo.startswith("Confirmó")]
-    dichos = [v.cita for v in suyas if queda(v)]
+    # Una dirección se dice de mil maneras. Donde el juez leyó el dato de alguien, se tapa la frase entera
+    de_alguien = {r.id for r in negocio.reglas if any(d.de for d in r.datos)}
+    dichos = [frase for v in h.veredictos if v.regla in de_alguien for frase in v.tapar]
 
     def cita(v: Veredicto) -> str:
         if v.mensaje and v.mensaje <= len(originales):
@@ -201,7 +192,7 @@ def tapar(negocio: Negocio, h: Hecha) -> Hecha:
         Mensaje(
             m.de,
             t.texto(m.texto, dichos),
-            None if m.hizo is None else tuple(Hecho(t.texto(a.accion), {}, a.fallo) for a in m.hizo),
+            None if m.hizo is None else tuple(Hecho(t.texto(corta(a.accion)), {}, a.fallo) for a in m.hizo),
         )
         for m in originales
     )

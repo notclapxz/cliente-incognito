@@ -64,7 +64,7 @@ def traer(version: str) -> tuple[Negocio, corrida.Corrida]:
             h["clase"],
             h["vez"],
             Visita(corrida.charla_de_json(json.dumps(h["charla"])), h["quien"]),
-            tuple(Veredicto(**v) for v in h["veredictos"]),
+            tuple(Veredicto(**v | {"tapar": tuple(v["tapar"])}) for v in h["veredictos"]),
             h["problema"],
             h["atendio"],
         )

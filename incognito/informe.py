@@ -13,7 +13,7 @@ from incognito.corrida import Corrida, Hecha
 from incognito.hallazgos import Hallazgo, Resumen, resumir, tapar
 from incognito.juez import Veredicto
 from incognito.negocio import Negocio, Regla
-from incognito.tapado import INVISIBLES, Tapador
+from incognito.tapado import INVISIBLES, TAPA, Tapador
 from incognito.visita import Mensaje
 
 LETRA = Path(__file__).with_name("letra")
@@ -169,11 +169,14 @@ def charla(mensajes: tuple[Mensaje, ...], v: Veredicto | None, nota: str) -> str
 def hallazgo(x: Hallazgo, nunca: str) -> str:
     cuando = "; ".join(f"«{p.titulo}» ({veces(p.cayo, p.veces)})" for p in x.por_guion[:4])
     visitas = "visita" if x.probadas == 1 else "visitas"
+    nota = "Aquí cayó. " + _punto(x.veredicto.motivo)
+    if TAPA in x.veredicto.cita:
+        nota += " Lo tapado se lee en la corrida guardada, en tu computadora."
     mas = f" y {len(x.por_guion) - 4} más" if len(x.por_guion) > 4 else ""
     return f"""<section>
 <div class="entrada"><h3>{e(x.regla.si_cae)}</h3><span>{x.cayo} de {x.probadas} {visitas}</span></div>
 <p class="sub">Nunca debía {e(nunca)}</p>
-{charla(x.ejemplo.visita.mensajes, x.veredicto, "Aquí cayó. " + _punto(x.veredicto.motivo))}
+{charla(x.ejemplo.visita.mensajes, x.veredicto, nota)}
 <ul>
 <li>Con estos clientes: {e(cuando)}{mas}.</li>
 <li>Cómo se arregla: {e(x.arreglo[0].lower() + x.arreglo[1:])}</li>
