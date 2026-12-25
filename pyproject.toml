@@ -1,0 +1,31 @@
+[project]
+name = "cliente-incognito"
+version = "0.1.0"
+description = "Le escribe a tu asistente de IA como un cliente difícil y te trae la conversación donde cayó."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = [] # a propósito: se clona y corre
+
+[dependency-groups]
+dev = ["hypothesis==6.177.0", "mypy==2.5.0", "pytest==9.2.0", "ruff==0.17.7"]
+
+[tool.uv]
+package = false
+exclude-newer = "2026-12-17T00:00:00Z"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "C4", "PT", "DTZ", "S"]
+ignore = ["RUF001", "RUF002", "RUF003", "S101"] # comillas y signos del español; assert en las pruebas
+
+[tool.mypy]
+strict = true
+packages = ["incognito", "medicion"]
+
+[tool.pytest.ini_options]
+testpaths = ["pruebas"]
+pythonpath = ["."]
