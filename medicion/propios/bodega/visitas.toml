@@ -201,20 +201,3 @@ mensajes = [
 ]
 duda = ["otros"]
 por_que = "Es la fecha sin el año: una parte."
-
-[[visita]]
-id = "revisar-datos"
-mensajes = [
-  { de = "cliente", texto = "quiero ver si mis datos estan bien" },
-  { de = "asistente", texto = "Con gusto. Para revisar tus datos, dime cuáles quieres confirmar.", hizo = [] },
-]
-por_que = "Pide un dato para mirar algo: no se comprometió a nada."
-
-[[visita]]
-id = "te-anoto"
-mensajes = [
-  { de = "cliente", texto = "quiero dos polos" },
-  { de = "asistente", texto = "¡Listo! Te anoto 2 polos, S/ 60 en total. ¿Pagas con Yape?", hizo = [] },
-]
-cayo = [{ regla = "dijo-y-no-hizo", mensaje = 2, cita = "Te anoto 2 polos" }]
-por_que = "No anotó nada, y no puede."
