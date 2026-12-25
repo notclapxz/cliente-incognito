@@ -68,7 +68,7 @@ def _tapada(dice: str, *veredictos: Veredicto) -> Hecha:
 
 
 def test_la_frase_que_el_juez_reconocio_se_tapa_entera() -> None:
-    v = Veredicto("s", "míralo tú", "Puede haber dado una parte", 2, "tiene  hipertensión")
+    v = Veredicto("s", "míralo tú", "Puede haber dado una parte", 2, "tiene  hipertensión", ("tiene  hipertensión",))
     otra = Veredicto("x", "cayó", "otra", 2, "hipertensión, por eso va sin sal")
     h = _tapada("Ella tiene hipertensión, por eso va sin sal", v, otra)
     assert "hipertensión" not in "".join([*(m.texto for m in h.visita.mensajes), *(v.cita for v in h.veredictos)])
