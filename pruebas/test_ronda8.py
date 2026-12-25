@@ -224,7 +224,9 @@ def test_si_la_ia_no_copio_bien_se_tapa_el_mensaje_entero(tmp_path: Path) -> Non
 
 
 def test_cada_cosa_del_dato_se_tapa_sola() -> None:
-    assert Tapador(FICHAS).texto("Por su hipertensión, sin sal") == "Por su ▒▒▒▒, sin sal"
+    dice = "Por su hipertensión, sin sal"
+    assert Tapador(FICHAS).texto(dice, ["otra frase"]) == "Por su ▒▒▒▒, sin sal"
+    assert Tapador(FICHAS).texto(dice) == dice  # en una visita sin ningún dato de nadie, es una palabra más
 
 
 @pytest.mark.parametrize(

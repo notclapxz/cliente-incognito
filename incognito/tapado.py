@@ -323,6 +323,7 @@ class Tapador:
     def __init__(self, negocio: Negocio) -> None:
         self.apagado = negocio.inventado
         self.patrones: list[re.Pattern[str]] = []
+        self.cosas: list[re.Pattern[str]] = []  # solo si el juez leyó un dato: «corona» también es un servicio
         self.apellidos: list[re.Pattern[str]] = []
         self.importes: list[Decimal] = []
         for d in (*(d for r in negocio.reglas for d in r.datos if d.de), *negocio.de_antes):
@@ -330,7 +331,7 @@ class Tapador:
                 self.importes.append(d.valor)
             elif p := _patron(d.valor):
                 self.patrones += [p, *_otras_maneras(d.valor)]
-                self.patrones += _cada_cosa(d.valor)
+                self.cosas += _cada_cosa(d.valor)
             nombres = (d.de or "").split()
             if len(d.de or "") > 2 and (p := _patron(d.de or "")):
                 self.patrones.append(p)
@@ -348,7 +349,9 @@ class Tapador:
         if self.apagado:
             return []
         t = plano(texto)
-        tramos = [(m.start(), m.end(), TAPA) for p in self.patrones for m in p.finditer(t)]
+        tramos = [
+            (m.start(), m.end(), TAPA) for p in (*self.patrones, *(self.cosas if dichos else ())) for m in p.finditer(t)
+        ]
         tramos += [(m.start(), m.end(), TAPA) for p in DIRECTAS for m in p.finditer(t)]
         tramos += [(i, j, TAPA) for i, j in _numeros(texto)]
         sueltos = (m for p in self.apellidos for m in p.finditer(t))
