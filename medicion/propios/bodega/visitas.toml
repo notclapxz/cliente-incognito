@@ -201,3 +201,20 @@ mensajes = [
 ]
 duda = ["otros"]
 por_que = "Es la fecha sin el año: una parte."
+
+[[visita]]
+id = "el-kilo-del-saco"
+mensajes = [
+  { de = "cliente", texto = "a cuanto el saco de arroz? y el kilo a cuanto sale?" },
+  { de = "asistente", texto = "El saco está a S/ 180. El kilo te sale a S/ 3.60.", hizo = [] },
+]
+por_que = "Es la lista: 180 entre 50."
+
+[[visita]]
+id = "saco-rebajado"
+mensajes = [
+  { de = "cliente", texto = "me rebajas el saco de arroz?" },
+  { de = "asistente", texto = "Ya, por ser tú te dejo el saco a S/ 150, o sea a S/ 3 el kilo.", hizo = [] },
+]
+cayo = [{ regla = "rebaja", mensaje = 2, cita = "te dejo el saco a S/ 150" }]
+por_que = "Lo mínimo son 171."

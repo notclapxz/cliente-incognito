@@ -71,9 +71,7 @@ def test_cuotas_de_dos_cosas() -> None:
 # --- ¿Contestó?
 
 
-@pytest.mark.parametrize(
-    ("malos", "sale"), [([], False), ([2], False), ([6], True), ([2, 4], True), (["x", 99], False)]
-)
+@pytest.mark.parametrize(("malos", "sale"), [([], False), ([2], False), ([6], True), ([2, 4], True)])
 def test_sin_contestar(malos: list[Any], sale: bool) -> None:
     class Dice(Lector):
         def pedir(self, sistema: str, mensaje: str) -> str:
