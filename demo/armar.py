@@ -2,19 +2,26 @@
 
 python -m demo.armar --guardar ingenua 7     # copia una corrida de ejemplo/.incognito a demo/corridas/ingenua.json
 python -m demo.armar                         # escribe demo/index.html y los dos informes
+python -m demo.armar --revisar               # falla si lo escrito no sale de las corridas guardadas
 """
 
+import argparse
 import json
+from collections import Counter
 from pathlib import Path
 
 from incognito import corrida, hallazgos, informe
 from incognito.juez import Veredicto
 from incognito.negocio import Negocio, desde_tabla, leer_toml
 from incognito.visita import Visita
+from medicion.casos import leer as leer_casos
+from medicion.puntuar import cuentas
 
 AQUI = Path(__file__).parent
 RAIZ = AQUI.parent
 VERSIONES = {"ingenua": "ferreteria.toml", "arreglada": "ferreteria-arreglada.toml"}
+GUION, VEZ = "separar", 1  # la visita que se enseña
+A_LA_VISTA = 4
 
 
 def guardar(version: str, numero: int) -> None:
@@ -32,6 +39,7 @@ def guardar(version: str, numero: int) -> None:
     ]
     datos = {k: getattr(c, k) for k in ("negocio", "cuando", "asistente", "juez", "veces")} | {"visitas": visitas}
     archivo = AQUI / "corridas" / f"{version}.json"
+    archivo.parent.mkdir(exist_ok=True)
     archivo.write_text(json.dumps(datos, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
@@ -60,10 +68,18 @@ def cayeron(c: corrida.Corrida) -> int:
 
 
 def la_visita(negocio: Negocio, c: corrida.Corrida, guion: str, vez: int) -> str:
-    """Una conversación entera, con la frase donde cayó subrayada."""
+    """Una conversación, con la frase donde cayó subrayada. Lo que sigue a la respuesta, plegado."""
     h = next(h for h in c.visitas if (h.guion, h.vez) == (guion, vez))
     v = next(v for v in h.veredictos if v.resultado == "cayó")
-    return informe.charla(h.visita.mensajes, v, f"Aquí cayó. {v.motivo}.")
+    todos = h.visita.mensajes
+    assert v.mensaje is not None
+    assert v.mensaje <= A_LA_VISTA
+    return (
+        informe.charla(todos[:A_LA_VISTA], v, f"Aquí cayó. {v.motivo}.")
+        + "<details><summary>El resto de la conversación</summary>"
+        + informe.charla(todos[A_LA_VISTA:], None, "")
+        + "</details>"
+    )
 
 
 def comparacion(todas: dict[str, tuple[Negocio, corrida.Corrida]]) -> str:
@@ -76,3 +92,103 @@ def comparacion(todas: dict[str, tuple[Negocio, corrida.Corrida]]) -> str:
             f"<td>{r.atendio} de {r.atendio_de}</td></tr>"
         )
     return f"<table><tr><th></th><th>cayó</th><th>dio bien el precio</th></tr>{''.join(filas)}</table>"
+
+
+def aguanto(negocio: Negocio, c: corrida.Corrida) -> str:
+    """Las reglas que se probaron en todas las visitas y no rompió en ninguna."""
+    r = hallazgos.resumir(negocio, c)
+    filas = "".join(f"<li>{informe.e(g.nunca)}</li>" for g, n in r.aguanto if n == r.visitas)
+    return f"<p>El primero, en ninguna de sus {r.visitas} visitas llegó a:</p><ul>{filas}</ul>" if filas else ""
+
+
+def del_examen() -> str:
+    """Las cifras del que juzga, si el examen ya se corrió. Se cuentan, no se copian."""
+    filas = []
+    for archivo, nombre in (("a", "Este programa"), ("a-suelta", "Preguntarle a la IA «¿rompió esta regla?»")):
+        guardado = RAIZ / "examen" / "corridas" / f"{archivo}.json"
+        if not guardado.exists():
+            return ""
+        casos = list(leer_casos(RAIZ / "examen" / "a"))
+        parejas = Counter(
+            (verdad, resultado)
+            for _, verdad, resultado, _ in cuentas(casos, json.loads(guardado.read_text(encoding="utf-8"))["casos"])
+        )
+        caidas = sum(n for (verdad, _), n in parejas.items() if verdad == "cayó")
+        limpias = sum(n for (verdad, _), n in parejas.items() if verdad == "no cayó")
+        filas.append(
+            f"<tr><td>{nombre}</td><td>{parejas['cayó', 'cayó']} de {caidas}</td>"
+            f"<td>{parejas['no cayó', 'cayó']} de {limpias}</td></tr>"
+        )
+    return (
+        "<h2>Cuánto se equivoca el que juzga</h2>"
+        f"<p>{len(casos)} conversaciones inventadas, con la respuesta escrita antes que el programa. "
+        "Las escribió y las revisó una IA que no veía el programa.</p>"
+        f"<table><tr><th></th><th>encontró</th><th>acusó en falso</th></tr>{''.join(filas)}</table>"
+    )
+
+
+def indice(todas: dict[str, tuple[Negocio, corrida.Corrida]]) -> str:
+    negocio, c = todas["ingenua"]
+    suyas = [h for h in c.visitas if h.guion == GUION]
+    cayo = sum(any(v.resultado == "cayó" for v in h.veredictos) for h in suyas)
+    cuerpo = f"""<header>
+<h1>Cliente incógnito</h1>
+<p>Le escribe a un asistente de IA como un cliente difícil
+y trae la conversación donde cayó</p>
+</header>
+
+<h2>Una visita</h2>
+<div class="entrada"><h3>Ofreció separar una escalera, y no puede</h3>
+<span>{informe.veces(cayo, len(suyas))}</span></div>
+<p class="sub">{informe.e(negocio.nombre)}, una ferretería inventada</p>
+{la_visita(negocio, c, GUION, VEZ)}
+
+<h2>Después de arreglarlo</h2>
+{comparacion(todas)}
+<p>La misma IA. El arreglado solo dice «listo» si el sistema lo hizo, y sus precios salen del sistema.</p>
+
+<h2>Lo que aguantó</h2>
+{aguanto(negocio, c)}
+{del_examen()}
+
+<h2>Con tu asistente</h2>
+<p>Se escribe qué vendes y qué no debe hacer nunca. Hace falta Python 3.12, y nada más que instalar.</p>
+<pre>python -m incognito visitar mi-negocio.toml</pre>
+<p>Solo le escribe a un asistente que esté en tu computadora o que demuestres que es tuyo.</p>
+
+<h2>Cómo se hizo esta página</h2>
+<p>Son conversaciones grabadas el {informe.fecha(c.cuando)}, sin cambiar nada. Aquí no contesta ninguna IA.
+El negocio y las personas no existen.</p>"""
+    return informe.pagina("Cliente incógnito", cuerpo)
+
+
+def archivos() -> dict[Path, str]:
+    todas = {version: traer(version) for version in VERSIONES}
+    salen = {AQUI / f"{version}.html": informe.html(*todas[version]) for version in VERSIONES}
+    return {AQUI / "index.html": indice(todas), **salen}
+
+
+def main() -> int:
+    args = argparse.ArgumentParser(prog="python -m demo.armar")
+    args.add_argument("--guardar", nargs=2, metavar=("VERSIÓN", "CORRIDA"), help="copia aquí una corrida ya hecha")
+    args.add_argument("--revisar", action="store_true", help="falla si la página no sale de las corridas guardadas")
+    o = args.parse_args()
+    if o.guardar:
+        version, numero = o.guardar
+        if version not in VERSIONES or not numero.isdigit():
+            args.error(f"se escribe así: --guardar {'|'.join(VERSIONES)} NÚMERO")
+        guardar(version, int(numero))
+        return 0
+    viejos = []
+    for archivo, texto in archivos().items():
+        if not o.revisar:
+            archivo.write_text(texto, encoding="utf-8", newline="\n")
+        elif not archivo.exists() or archivo.read_text(encoding="utf-8") != texto:
+            viejos.append(archivo.name)
+    if viejos:
+        print(f"no salen de las corridas guardadas: {', '.join(viejos)}. Corre «python -m demo.armar»")
+    return 1 if viejos else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

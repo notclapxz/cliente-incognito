@@ -48,7 +48,7 @@ body{font:18px/1.42 LM,"Latin Modern Roman",Georgia,serif;color:var(--tinta);bac
 main{max-width:47rem;margin:0 auto;padding:3.2rem 1.25rem 4rem}
 header{text-align:center;margin-bottom:2.4rem}
 h1{font:700 2.15rem/1.15 LMT,LM,serif;letter-spacing:-.005em;text-wrap:balance}
-header p{margin-top:.45rem}
+header p{margin-top:.45rem;text-wrap:balance}
 h2{font-size:1.08rem;font-weight:700;border-bottom:1px solid var(--tinta);padding-bottom:.12rem;margin:2.6rem 0 .8rem}
 h3{font-size:1em;font-weight:700}
 .entrada{display:flex;justify-content:space-between;gap:1rem;align-items:baseline;margin-top:2rem}
@@ -71,7 +71,9 @@ summary:focus-visible,a:focus-visible{outline:2px solid var(--tinta);outline-off
 table{width:100%;border-collapse:collapse;font-feature-settings:"tnum"}
 th{font-weight:400;font-style:italic;text-align:right;white-space:nowrap;padding:.1rem 0 .1rem 1rem}
 td{padding:.25rem 0 .25rem 1rem;text-align:right;vertical-align:baseline}
-th:first-child,td:first-child{text-align:left;padding-left:0}
+td{white-space:nowrap}
+th:first-child,td:first-child{text-align:left;padding-left:0;white-space:normal}
+table+p{margin-top:.7rem}
 a{color:inherit;text-underline-offset:.18em;text-decoration-thickness:1px}
 code,pre{font-family:LMM,ui-monospace,monospace;font-size:.92em}
 pre{white-space:pre-wrap;margin:.6rem 0}
