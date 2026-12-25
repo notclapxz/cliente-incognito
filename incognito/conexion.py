@@ -6,7 +6,7 @@ En el archivo del negocio:
     url = "http://127.0.0.1:8700/chat"
     envia = { conversacion = "{conversacion}", mensaje = "{mensaje}" }
     respuesta = "respuesta"            # dónde viene el texto. Con puntos: "choices.0.message.content". «*» es «todos»
-    acciones = "acciones"              # opcional: la lista de lo que hizo
+    acciones = "acciones"              # opcional: lo que hizo. [{"accion": "…", "datos": {…}, "fallo": false}]
     cabeceras = { Authorization = "Bearer $MI_CLAVE" }    # opcional: $NOMBRE sale de una variable de entorno
 
     [asistente]
@@ -30,6 +30,7 @@ from typing import IO, Any, Protocol
 
 from incognito import propio
 from incognito.http import HttpMal, pedir
+from incognito.ia import sin_medias_letras
 from incognito.negocio import NegocioMalEscrito
 from incognito.visita import Hecho, Mensaje
 
@@ -74,8 +75,26 @@ def _rellenar(plantilla: Any, valores: Mapping[str, Any]) -> Any:
         return plantilla
     if plantilla in valores:  # el hueco solo: conserva el tipo, que el historial es una lista
         return valores[plantilla]
-    huecos = "|".join(re.escape(k) for k, v in valores.items() if isinstance(v, str))
-    return re.sub(huecos, lambda m: str(valores[m[0]]), plantilla)
+    huecos = "|".join(re.escape(k) for k in valores)
+    return re.sub(huecos, lambda m: _como_texto(valores[m[0]]), plantilla)
+
+
+def _como_texto(valor: Any) -> str:
+    """El historial dentro de un texto más largo va como un guion: «cliente: …»."""
+    if isinstance(valor, str):
+        return valor
+    return "\n".join(f"{'cliente' if m['role'] == 'user' else 'asistente'}: {m['content']}" for m in valor)
+
+
+def _huecos(plantilla: Any) -> set[str]:
+    """Los huecos que de verdad se van a rellenar: los de los valores, no los de las claves."""
+    if isinstance(plantilla, dict):
+        return {h for v in plantilla.values() for h in _huecos(v)}
+    if isinstance(plantilla, list):
+        return {h for v in plantilla for h in _huecos(v)}
+    return (
+        set(re.findall(r"\{(?:mensaje|conversacion|historial)\}", plantilla)) if isinstance(plantilla, str) else set()
+    )
 
 
 def _buscar(objeto: Any, camino: str) -> list[Any]:
@@ -103,16 +122,22 @@ def _hechos(valor: Any) -> tuple[Hecho, ...]:
             a = {"accion": a}
         if not isinstance(a, dict) or not isinstance(a.get("accion"), str) or not isinstance(a.get("datos", {}), dict):
             raise AsistenteNoContesta("cada acción es un texto o lleva «accion» y «datos»")
-        hechos.append(Hecho(a["accion"], a.get("datos", {}), a.get("fallo") is True))
+        fallo = a.get("fallo")
+        if fallo not in (None, True, False, "true", "false"):
+            raise AsistenteNoContesta(f"en «{a['accion']}», «fallo» es true o false, y vino {str(fallo)[:40]!r}")
+        hechos.append(Hecho(a["accion"], a.get("datos", {}), fallo in (True, "true")))
     return tuple(hechos)
 
 
 def leer_respuesta(crudo: bytes, camino: str, acciones: str | None) -> Contestacion:
     try:
-        objeto = json.loads(crudo.decode("utf-8"))
+        objeto = sin_medias_letras(json.loads(crudo.decode("utf-8-sig")))
     except (ValueError, RecursionError):
         raise AsistenteNoContesta("su respuesta no es JSON") from None
     textos = [t for t in _buscar(objeto, camino) if isinstance(t, str) and t.strip()]
+    lista = _buscar(objeto, acciones) if acciones is not None else []
+    if not textos and lista and lista[0]:
+        return Contestacion("", _hechos(lista[0]))  # hizo algo y no dijo nada: lo que hizo cuenta
     if not textos:
         raise AsistenteNoContesta(f"no hay ningún texto en «{camino}» de su respuesta")
     texto = "\n".join(textos)
@@ -120,7 +145,6 @@ def leer_respuesta(crudo: bytes, camino: str, acciones: str | None) -> Contestac
         raise AsistenteNoContesta(f"contestó {len(texto):,} letras de una vez, y el tope es {MAXIMO_TEXTO:,}")
     if acciones is None:
         return Contestacion(texto, None)
-    lista = _buscar(objeto, acciones)
     if not lista:
         raise AsistenteNoContesta(f"no viene la lista de lo que hizo, «{acciones}», en su respuesta")
     return Contestacion(texto, _hechos(lista[0]))
@@ -170,7 +194,7 @@ def _con_variables(texto: str) -> str:
             raise AsistenteNoContesta(f"falta la variable de entorno {m[1]}, que piden las cabeceras")
         return encontrado
 
-    return re.sub(r"\$([A-Z][A-Z0-9_]*)", valor, texto)
+    return re.sub(r"\$([A-Za-z_][A-Za-z0-9_]*)", valor, texto)
 
 
 class PorOrden:
@@ -209,8 +233,9 @@ class PorOrden:
                 cwd=self.carpeta,
                 start_new_session=True,
             )
-        except OSError as error:
-            raise AsistenteNoContesta(f"no pude correr «{self.orden[0]}»: {error.strerror}") from None
+        except (OSError, ValueError) as error:
+            porque = getattr(error, "strerror", None) or error
+            raise AsistenteNoContesta(f"no pude correr «{self.orden[0]}»: {porque}") from None
         assert p.stdin
         assert p.stdout
         assert p.stderr
@@ -269,7 +294,7 @@ def desde_tabla(tabla: Mapping[str, Any], carpeta: Path, guardado: Path) -> Asis
     plazo = tabla.get("plazo", PLAZO)
     if isinstance(plazo, bool) or (not isinstance(plazo, int | float) and not hasattr(plazo, "is_finite")):
         problemas.append("«plazo» es un número de segundos")
-    elif not 1 <= plazo <= 600:
+    elif plazo != plazo or not 1 <= plazo <= 600:
         problemas.append("«plazo» va de 1 a 600 segundos")
     if ("url" in tabla) == ("orden" in tabla):
         problemas.append("lleva «url» o «orden», una de las dos")
@@ -284,10 +309,14 @@ def desde_tabla(tabla: Mapping[str, Any], carpeta: Path, guardado: Path) -> Asis
             problemas.append("falta «respuesta»: dónde viene el texto en lo que devuelve")
         if not isinstance(tabla.get("acciones", ""), str):
             problemas.append("«acciones» es un texto: dónde viene la lista de lo que hizo")
-        envia = json.dumps(tabla.get("envia"), default=str)
-        if not isinstance(tabla.get("envia"), dict) or not ("{mensaje}" in envia or "{historial}" in envia):
+        envia = _huecos(tabla.get("envia"))
+        try:
+            json.dumps(_sin_decimal(tabla.get("envia")), allow_nan=False)
+        except (TypeError, ValueError):
+            problemas.append("en «envia» hay algo que no se puede enviar: una fecha va entre comillas")
+        if not isinstance(tabla.get("envia"), dict) or not envia & {"{mensaje}", "{historial}"}:
             problemas.append("falta «envia»: lo que se le manda, con «{mensaje}» o «{historial}» en su sitio")
-        elif "{conversacion}" not in envia and "{historial}" not in envia:
+        elif not envia & {"{conversacion}", "{historial}"}:
             problemas.append("«envia» necesita «{conversacion}» o «{historial}»: si no, no sabe a qué contesta")
         cabeceras = tabla.get("cabeceras", {})
         if not isinstance(cabeceras, dict) or not all(isinstance(v, str) for v in cabeceras.values()):

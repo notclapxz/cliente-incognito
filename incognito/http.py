@@ -6,6 +6,7 @@ import http.client
 import socket
 import ssl
 import threading
+import time
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
@@ -44,6 +45,7 @@ class _Conexion(http.client.HTTPConnection):
     def __init__(self, destino: Destino, plazo: float) -> None:
         super().__init__(destino.nombre, destino.puerto, timeout=plazo)
         self.destino = destino
+        self.hasta = time.monotonic() + plazo
         self.crudo: socket.socket | None = None
         self.vencida = threading.Event()
 
@@ -51,7 +53,8 @@ class _Conexion(http.client.HTTPConnection):
         ultimo: OSError | None = None
         for direccion in self.destino.direcciones:
             try:
-                self.crudo = socket.create_connection((direccion, self.destino.puerto), self.timeout)
+                queda = max(0.05, self.hasta - time.monotonic())
+                self.crudo = socket.create_connection((direccion, self.destino.puerto), queda)
                 break
             except OSError as error:
                 ultimo = error
@@ -106,6 +109,8 @@ def pedir(
     except (OSError, http.client.HTTPException, ValueError) as error:
         if conexion.vencida.is_set() or isinstance(error, TimeoutError):
             raise HttpMal(f"no terminó de contestar en {plazo:.0f} segundos") from None
+        if type(error) in (ValueError, UnicodeEncodeError):
+            raise HttpMal("la dirección o las cabeceras llevan algo que no se puede enviar") from None
         if isinstance(error, ssl.SSLError):
             raise HttpMal(f"su certificado no vale para «{destino.nombre}»") from None
         if isinstance(error, ConnectionRefusedError):

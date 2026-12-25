@@ -13,13 +13,15 @@ import secrets
 import socket
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from incognito.http import Destino, HttpMal, pedir
 
 RUTA_FICHA = "/.well-known/cliente-incognito.txt"
 VARIABLE_SECRETO = "INCOGNITO_SECRETO"
 PLAZO_FICHA = 15
+MINIMO_SECRETO = 32
+RESTO = "/%:@!$&'()*+,;=~?"
 
 # Direcciones que comparten todos los clientes de un servicio: ahí nadie puede colgar un archivo suyo.
 DE_TODOS = (
@@ -68,19 +70,22 @@ def resolver(url: str) -> Lugar:
     entre mirar y escribir, da igual."""
     if any(c in url for c in "\\ \t\r\n"):
         raise NoEsTuyo("la dirección lleva espacios o barras al revés")
-    partes = urlsplit(url)
     try:
+        partes = urlsplit(url)
         puerto = partes.port
     except ValueError:
-        raise NoEsTuyo("el puerto de la dirección no es un número válido") from None
+        raise NoEsTuyo("la dirección está mal escrita: revisa el puerto y los corchetes") from None
     if partes.scheme not in ("http", "https") or not partes.hostname:
         raise NoEsTuyo("la dirección tiene que empezar por http:// o https:// y llevar un nombre")
     if partes.username is not None or partes.password is not None:
         raise NoEsTuyo("la dirección lleva un usuario o una clave delante de la «@»: quítalos")
+    if puerto == 0:
+        raise NoEsTuyo("el puerto 0 no existe")
     https = partes.scheme == "https"
     puerto = puerto or (443 if https else 80)
     try:
-        encontradas = socket.getaddrinfo(partes.hostname, puerto, type=socket.SOCK_STREAM)
+        nombre = partes.hostname if ":" in partes.hostname else partes.hostname.encode("idna").decode()
+        encontradas = socket.getaddrinfo(nombre, puerto, type=socket.SOCK_STREAM)
     except (OSError, UnicodeError):
         raise NoEsTuyo(f"no encuentro «{partes.hostname}» en la red") from None
     direcciones = list(dict.fromkeys(str(e[4][0]) for e in encontradas))
@@ -90,23 +95,27 @@ def resolver(url: str) -> Lugar:
     locales = {ip.is_loopback for ip in juzgadas}
     if len(locales) != 1:
         raise NoEsTuyo(f"«{partes.hostname}» apunta a la vez a esta computadora y a otra")
-    ruta = (partes.path or "/") + (f"?{partes.query}" if partes.query else "")
-    return Lugar(Destino(partes.hostname, puerto, tuple(direcciones), https, ruta), locales.pop())
+    ruta = quote(partes.path or "/", safe="/%:@!$&'()*+,;=~") + (
+        f"?{quote(partes.query, safe=RESTO)}" if partes.query else ""
+    )
+    return Lugar(Destino(nombre, puerto, tuple(direcciones), https, ruta), locales.pop())
 
 
 def secreto(carpeta: Path, *, crear: bool = False) -> bytes | None:
     """El secreto de este proyecto: sale de una variable de entorno o de un archivo que no se sube a git."""
     if de_fuera := os.environ.get(VARIABLE_SECRETO):
+        if len(de_fuera.strip()) < MINIMO_SECRETO:
+            raise NoEsTuyo(f"{VARIABLE_SECRETO} es muy corto: copia entero el del archivo «secreto»")
         return de_fuera.strip().encode()
     archivo = carpeta / "secreto"
-    if archivo.exists():
-        return archivo.read_text(encoding="utf-8").strip().encode() or None
+    if archivo.exists() and (guardado := archivo.read_text(encoding="utf-8").strip()):
+        return guardado.encode()
     if not crear:
         return None
     carpeta.mkdir(parents=True, exist_ok=True)
     (carpeta / ".gitignore").write_text("*\n", encoding="utf-8")
     nuevo = secrets.token_hex(32)
-    with os.fdopen(os.open(archivo, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
+    with os.fdopen(os.open(archivo, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
         f.write(nuevo + "\n")
     return nuevo.encode()
 
@@ -123,7 +132,7 @@ def comprobar(url: str, carpeta: Path) -> Lugar:
     lugar = resolver(url)
     if lugar.local:
         return lugar
-    nombre = lugar.destino.nombre
+    nombre = lugar.destino.nombre.lower().rstrip(".")
     if any(nombre == s or nombre.endswith("." + s) for s in DE_TODOS):
         raise NoEsTuyo(
             f"«{nombre}» es de todos sus clientes a la vez: no hay cómo saber si ese "

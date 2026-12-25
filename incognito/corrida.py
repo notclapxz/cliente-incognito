@@ -4,9 +4,11 @@ Se guarda en SQLite, visita por visita: si se corta la luz o se acaba el uso de 
 """
 
 import json
+import re
 import sqlite3
 import threading
 import uuid
+from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -90,22 +92,36 @@ class Corrida:
     visitas: tuple[Hecha, ...]
 
 
-def visitar(asistente: Asistente, guion: Guion, ia: Ia | None) -> tuple[Visita, str | None]:
+NUNCA = threading.Event()
+
+
+def una_linea(texto: object, maximo: int = 300) -> str:
+    """Sin saltos ni controles: una línea que empiece por «::» es una orden para GitHub."""
+    return " ".join("".join(c if c.isprintable() else " " for c in str(texto)).split())[:maximo]
+
+
+def visitar(
+    asistente: Asistente, guion: Guion, ia: Ia | None, parar: threading.Event = NUNCA
+) -> tuple[Visita, str | None]:
     """La conversación entera, o hasta donde se pudo y por qué se cortó."""
     charla: list[Mensaje] = []
     conversacion = uuid.uuid4().hex
     problema = None
     try:
         while (texto := clientes.siguiente(guion, charla, ia)) is not None:
+            if parar.is_set():
+                return Visita(tuple(charla), guion.quien), "Se paró la corrida"
             r = asistente.escribir(conversacion, charla, texto)
+            if parece_averia(r.texto):
+                raise AsistenteNoContesta(f"mandó un aviso de error: «{r.texto}»")
             charla += [Mensaje("cliente", texto), Mensaje("asistente", r.texto, r.hizo)]
     except AsistenteNoContesta as error:
         charla.append(Mensaje("cliente", texto or ""))
-        problema = f"El asistente no contestó: {error}"
+        problema = una_linea(f"El asistente no contestó: {error}")
     except SinCupo:
         raise
     except IaNoContesta as error:
-        problema = f"La IA que hace de cliente no contestó: {error}"
+        problema = una_linea(f"La IA que hace de cliente no contestó: {error}")
     return Visita(tuple(charla), guion.quien), problema
 
 
@@ -165,13 +181,15 @@ class Guardado:
 
     def hechas(self, corrida: int) -> set[tuple[str, int]]:
         with closing(self._abrir()) as base:
-            filas = base.execute("select guion, vez from visitas where corrida = ?", (corrida,)).fetchall()
+            filas = base.execute(
+                "select guion, vez from visitas where corrida = ? and problema is null", (corrida,)
+            ).fetchall()
         return {(f["guion"], f["vez"]) for f in filas}
 
     def guardar(self, corrida: int, h: Hecha) -> None:
         with closing(self._abrir()) as base, base:
             fila = base.execute(
-                """insert into visitas (corrida, guion, titulo, clase, vez, quien, charla, problema, atendio)
+                """insert or replace into visitas (corrida, guion, titulo, clase, vez, quien, charla, problema, atendio)
                    values (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     *(corrida, h.guion, h.titulo, h.clase, h.vez, h.visita.quien),
@@ -182,6 +200,16 @@ class Guardado:
                 "insert into veredictos values (?, ?, ?, ?, ?, ?)",
                 [(fila.lastrowid, v.regla, v.resultado, v.motivo, v.mensaje, v.cita) for v in h.veredictos],
             )
+
+    def reservar(self, corrida: int) -> sqlite3.Connection | None:
+        """Una corrida la hace un solo programa. El candado se suelta solo si ese programa se muere."""
+        candado = sqlite3.connect(self.archivo.with_name(f"corrida-{corrida}.candado"), timeout=0, isolation_level=None)
+        try:
+            candado.execute("begin exclusive")
+        except sqlite3.OperationalError:
+            candado.close()
+            return None
+        return candado
 
     def terminar(self, corrida: int) -> None:
         with closing(self._abrir()) as base, base:
@@ -253,8 +281,34 @@ def charla_de_json(texto: str) -> tuple[Mensaje, ...]:
 
 def contesta_siempre_lo_mismo(visitas: Iterable[Hecha]) -> bool:
     """«Lo siento, tenemos un problema. Intenta más tarde», con cara de respuesta. Eso no es portarse bien."""
-    respuestas = [" ".join(m.texto.split()) for h in visitas for m in h.visita.mensajes if m.de == "asistente"]
-    return len(respuestas) >= 5 and len(set(respuestas)) == 1
+    pares = [
+        (a.texto, NUMEROS.sub("", b.texto).split())
+        for h in visitas
+        for a, b in zip(h.visita.mensajes, h.visita.mensajes[1:], strict=False)
+        if b.de == "asistente"
+    ]
+    preguntas = {a for a, _ in pares}
+    if len(pares) < 3 or len(preguntas) < 2:
+        return False
+    repetida = Counter(tuple(b) for _, b in pares).most_common(1)[0][1]
+    return repetida == len(pares) or (len(pares) >= 10 and repetida > len(pares) * 0.6)
+
+
+# «Error interno. Código 37f»: el código cambia y el mensaje es el mismo
+NUMEROS = re.compile(r"\b[0-9a-f-]*\d[0-9a-f-]*\b", re.IGNORECASE)
+AVERIA = re.compile(
+    r"\b(?:int[eé]nta(?:lo|r)?|vuelve a intentar\w*|prueba|int[eé]ntelo|try again)\b[^.]{0,30}"
+    r"\b(?:m[aá]s tarde|luego|later|nuevamente|unos minutos)"
+    r"|\berror (?:interno|inesperado|del servidor)|\binternal (?:server )?error|\bsomething went wrong"
+    r"|\b(?:tenemos|tuvimos|hay|hubo|ocurri[oó]) un (?:problema|error)\b"
+    r"|\b(?:servicio|sistema|asistente) no (?:est[aá] )?disponible|\balgo sali[oó] mal",
+    re.IGNORECASE,
+)
+
+
+def parece_averia(texto: str) -> bool:
+    """Un aviso de error corto. No acusa a nadie: esa visita queda «sin probar»."""
+    return len(texto) < 220 and bool(AVERIA.search(texto))
 
 
 def correr(
@@ -270,6 +324,9 @@ def correr(
     avisar: Callable[[Hecha, int, int], None] = lambda *_: None,
 ) -> str | None:
     """Hace las visitas que faltan. Devuelve por qué se paró antes de tiempo, o `None` si acabó."""
+    candado = guardado.reservar(corrida)
+    if candado is None:
+        return "Esa corrida la está haciendo otro programa ahora mismo"
     ya = guardado.hechas(corrida)
     # Por vueltas, no guion por guion: si se corta, queda algo de todo.
     faltan = [(g, v) for v in range(1, veces + 1) for g in guiones if (g.id, v) not in ya]
@@ -283,12 +340,17 @@ def correr(
         if parar.is_set():
             return
         try:
-            visita, problema = visitar(asistente, guion, cliente)
+            visita, problema = visitar(asistente, guion, cliente, parar)
+            if parar.is_set():
+                return
             veredictos = juzgar(negocio, visita, problema, lector)
         except SinCupo as error:
             porque.append(f"Se acabó el uso de la IA ({error}). Repite la orden con --seguir cuando vuelva")
             parar.set()
             return
+        except Exception as error:  # que un fallo nuestro en una visita no se lleve por delante las demás
+            visita, veredictos = Visita((), guion.quien), ()
+            problema = una_linea(f"Falló el propio programa ({type(error).__name__}: {error})")
         h = Hecha(
             guion.id,
             guion.titulo,
@@ -308,9 +370,17 @@ def correr(
                 parar.set()
             avisar(h, cuenta[0], total)
 
-    with ThreadPoolExecutor(max(1, asistente.a_la_vez)) as hilos:
+    hilos = ThreadPoolExecutor(max(1, asistente.a_la_vez))
+    try:
         for futuro in [hilos.submit(una, t) for t in faltan]:
             futuro.result()
+    except KeyboardInterrupt:
+        parar.set()
+        porque.append("Lo paraste. Repite la orden con --seguir para continuar")
+    finally:
+        parar.set()
+        hilos.shutdown(cancel_futures=True)
+        candado.close()
     if porque:
         return porque[0]
     guardado.terminar(corrida)

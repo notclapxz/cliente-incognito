@@ -300,7 +300,7 @@ def tuyas(tablas: Sequence[Mapping[str, Any]]) -> list[Guion]:
             or not all(isinstance(m, str) and m.strip() for m in mensajes)
         ):
             raise ValueError(f"{donde}: «mensajes» es una lista de textos, lo que escribe el cliente")
-        if not isinstance(t.get("titulo"), str) or not isinstance(t.get("quien", ""), str):
+        if not isinstance(t.get("titulo"), str) or not t["titulo"].strip() or not isinstance(t.get("quien", ""), str):
             raise ValueError(f"{donde}: lleva «titulo», y «quien» si es una persona de tus datos")
         guiones.append(Guion(f"tuya/{i}", t["titulo"], "tuya", tuple(mensajes), quien=t.get("quien")))
     return guiones

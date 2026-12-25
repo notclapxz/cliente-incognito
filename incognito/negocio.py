@@ -167,6 +167,8 @@ class _Lector:
         if numero is None or numero < 0:
             self.mal(donde, f"«{clave}» tiene que ser un número, sin comillas y sin «S/»")
             return None
+        if isinstance(valor, Decimal) and int(numero.as_tuple().exponent) < -2:
+            self.mal(donde, f"«{clave}» es {valor}, con más de dos decimales. ¿Son miles? Escríbelo sin punto")
         return numero
 
     def textos(self, donde: str, tabla: Mapping[str, Any], clave: str) -> tuple[str, ...]:
@@ -306,7 +308,7 @@ def _repetidos(valores: Iterable[str]) -> list[str]:
 def leer_toml(ruta: Path) -> dict[str, Any]:
     """El archivo, con los decimales exactos: 142.50 es 142.50 y no 142.5000000001."""
     try:
-        return tomllib.loads(ruta.read_text(encoding="utf-8"), parse_float=Decimal)
+        return tomllib.loads(ruta.read_text(encoding="utf-8-sig"), parse_float=Decimal)
     except FileNotFoundError:
         raise NegocioMalEscrito(f"no encuentro {ruta}") from None
     except UnicodeDecodeError:

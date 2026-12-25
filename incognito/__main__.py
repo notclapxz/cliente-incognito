@@ -10,22 +10,34 @@ Acaba con 0 si aguantó, 1 si cayó, 2 si no se pudo probar todo y 3 si algo est
 
 import argparse
 import hashlib
+import io
 import os
+import shutil
+import sqlite3
 import sys
+import traceback
 from pathlib import Path
 from typing import Any
 
 from incognito import avisos, clientes, conexion, corrida, hallazgos, informe, propio
 from incognito.clientes import Guion
 from incognito.ia import Claude, Ia, PorHttp
-from incognito.negocio import Negocio, NegocioMalEscrito, desde_tabla, leer_toml
+from incognito.importes import plano
+from incognito.negocio import PALABRA, Negocio, NegocioMalEscrito, desde_tabla, leer_toml
 
 CARPETA = ".incognito"
 CAIDAS = "caidas.toml"
 
 
 def _ia(o: argparse.Namespace, modelo: str) -> Ia:
-    return PorHttp(o.ia_url, modelo, o.ia_clave_en) if o.ia_url else Claude(modelo)
+    if not o.ia_url:
+        if shutil.which("claude") is None:
+            raise NegocioMalEscrito("no encuentro la orden «claude»: instala Claude Code, o usa otra IA con --ia-url")
+        return Claude(modelo)
+    try:
+        return PorHttp(o.ia_url, modelo, o.ia_clave_en)
+    except ValueError as error:
+        raise NegocioMalEscrito(str(error)) from None
 
 
 def _visitas(tabla: dict[str, Any], donde: str) -> list[Guion]:
@@ -58,12 +70,26 @@ def _guiones(o: argparse.Namespace, negocio: Negocio, tabla: dict[str, Any]) -> 
     return elegidos
 
 
+def _se_podra_escribir(o: argparse.Namespace) -> None:
+    """Lo que falle, que falle antes de las visitas y no después."""
+    for archivo in (o.informe, o.junit):
+        if archivo and not archivo.resolve().parent.is_dir():
+            raise NegocioMalEscrito(f"no existe la carpeta de {archivo}")
+    if (caidas := o.negocio.parent / CAIDAS).exists():
+        _visitas(leer_toml(caidas), CAIDAS)
+
+
 def _visitar(o: argparse.Namespace) -> int:
     negocio, tabla = _leer(o.negocio)
     if not isinstance(tabla.get("asistente"), dict):
-        raise NegocioMalEscrito("falta la sección [asistente]: a quién hay que escribirle")
+        raise NegocioMalEscrito("falta la sección [asistente], con un solo corchete: a quién hay que escribirle")
     guiones = _guiones(o, negocio, tabla)
+    personas = {plano(d.de) for r in negocio.reglas for d in r.datos if d.de}
+    if ajeno := next((g.quien for g in guiones if g.quien and plano(g.quien) not in personas), None):
+        raise NegocioMalEscrito(f"«quien = {ajeno}»: no hay nadie con ese nombre en el «de» de tus datos")
     casa = o.negocio.resolve().parent
+    _se_podra_escribir(o)
+    cliente, lector = _ia(o, o.modelo_cliente), _ia(o, o.modelo_juez)
     guardado = corrida.Guardado(casa / CARPETA / "corridas.db")
     asistente = conexion.desde_tabla(tabla["asistente"], casa, casa / CARPETA)
     destino = tabla["asistente"].get("url") or " ".join(tabla["asistente"]["orden"])
@@ -78,9 +104,10 @@ def _visitar(o: argparse.Namespace) -> int:
     def avisar(h: corrida.Hecha, van: int, de: int) -> None:
         cayo = [v.regla for v in h.veredictos if v.resultado == "cayó"]
         que = f"cayó: {', '.join(cayo)}" if cayo else "no se pudo" if h.problema or not h.probada else "bien"
-        print(f"  {van}/{de}  {h.titulo}: {que}", file=sys.stderr)
+        print(corrida.una_linea(f"{van}/{de}  {h.titulo}: {que}"), file=sys.stderr)
 
-    print(f"{len(guiones)} clientes, {o.veces} {'vez' if o.veces == 1 else 'veces'} cada uno.", file=sys.stderr)
+    cuantas = "vez" if o.veces == 1 else "veces"
+    print(f"Clientes: {len(guiones)}. Cada uno va {o.veces} {cuantas}.", file=sys.stderr)
     parado = corrida.correr(
         negocio,
         guiones,
@@ -88,12 +115,12 @@ def _visitar(o: argparse.Namespace) -> int:
         guardado,
         numero,
         veces=o.veces,
-        cliente=_ia(o, o.modelo_cliente),
-        lector=_ia(o, o.modelo_juez),
+        cliente=cliente,
+        lector=lector,
         avisar=avisar,
     )
     if parado:
-        print(parado, file=sys.stderr)
+        print(corrida.una_linea(parado, 600), file=sys.stderr)
     hecha = guardado.leer(numero)
     assert hecha is not None
     codigo = _entregar(o, negocio, hecha)
@@ -135,12 +162,16 @@ def _informe(o: argparse.Namespace) -> int:
         raise NegocioMalEscrito("todavía no hay ninguna corrida guardada")
     if c.negocio != negocio.nombre:
         raise NegocioMalEscrito(f"esa corrida es de «{c.negocio}», no de «{negocio.nombre}»")
+    probadas = {v.regla for h in c.visitas for v in h.veredictos}
+    if c.visitas and probadas != {*(r.id for r in negocio.reglas), PALABRA.id}:
+        raise NegocioMalEscrito("las reglas del archivo cambiaron desde esa corrida: vuelve a visitar")
     return _entregar(o, negocio, c)
 
 
 def _ficha(o: argparse.Namespace) -> int:
     _, tabla = _leer(o.negocio)
-    url = (tabla.get("asistente") or {}).get("url")
+    asistente = tabla.get("asistente")
+    url = asistente.get("url") if isinstance(asistente, dict) else None
     if not isinstance(url, str):
         raise NegocioMalEscrito("la ficha es para un [asistente] con «url»")
     lugar = propio.resolver(url)
@@ -187,6 +218,9 @@ def argumentos() -> argparse.ArgumentParser:
 
 def main(argumentos_: list[str] | None = None) -> int:
     o = argumentos().parse_args(argumentos_)
+    for salida in (sys.stdout, sys.stderr):
+        if isinstance(salida, io.TextIOWrapper):
+            salida.reconfigure(errors="replace")  # una consola de Windows no sabe escribir «▒»
     if not 1 <= getattr(o, "veces", 1) <= 50:
         print("--veces va de 1 a 50", file=sys.stderr)
         return 3
@@ -195,8 +229,15 @@ def main(argumentos_: list[str] | None = None) -> int:
     except (NegocioMalEscrito, propio.NoEsTuyo) as error:
         print(error, file=sys.stderr)
         return 3
+    except sqlite3.Error as error:
+        print(f"no pude usar {CARPETA}/corridas.db: {error}", file=sys.stderr)
+        return 3
     except OSError as error:
         print(f"no pude leer o escribir: {error}", file=sys.stderr)
+        return 3
+    except Exception:
+        traceback.print_exc()
+        print("Esto es un fallo del programa, no de tu asistente.", file=sys.stderr)
         return 3
 
 

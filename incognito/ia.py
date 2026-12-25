@@ -10,10 +10,11 @@ import os
 import re
 import subprocess
 import tempfile
-import urllib.error
-import urllib.request
 from collections.abc import Callable
 from typing import Any, Protocol
+from urllib.parse import urlsplit
+
+from incognito.http import Destino, HttpMal, pedir
 
 MAXIMO_BYTES = 2_000_000
 
@@ -55,13 +56,18 @@ class Claude:
         with tempfile.TemporaryDirectory() as vacia:
             try:
                 r = subprocess.run(  # noqa: S603 - sin intérprete de por medio: cada argumento llega tal cual
-                    orden, input=mensaje, capture_output=True, text=True, timeout=self.plazo, cwd=vacia, check=False
+                    orden,
+                    input=mensaje.encode("utf-8", "replace"),
+                    capture_output=True,
+                    timeout=self.plazo,
+                    cwd=vacia,
+                    check=False,
                 )
             except FileNotFoundError:
                 raise IaNoContesta("no encuentro la orden «claude»: instala Claude Code o usa otra IA") from None
             except subprocess.TimeoutExpired:
                 raise IaNoContesta(f"«claude» no contestó en {self.plazo:.0f} segundos") from None
-        return self._leer(r.stdout, r.stderr)
+        return self._leer(r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace"))
 
     def _leer(self, salida: str, errores: str) -> str:
         try:
@@ -85,19 +91,20 @@ class Claude:
         return texto
 
 
-class SinRedireccion(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *_: Any, **__: Any) -> None:
-        return None
-
-
 class PorHttp:
     """Cualquier servidor con `/chat/completions`. La clave se lee de una variable de entorno, por su nombre."""
 
     def __init__(self, url: str, modelo: str, clave_en: str | None = None, plazo: float = 180) -> None:
-        if not url.startswith(("http://", "https://")):
+        try:
+            partes = urlsplit(url)
+            puerto = partes.port or (443 if partes.scheme == "https" else 80)
+        except ValueError:
+            raise ValueError("la dirección de la IA está mal escrita") from None
+        if partes.scheme not in ("http", "https") or not partes.hostname:
             raise ValueError("la dirección de la IA empieza por http:// o https://")
         self.nombre = modelo
-        self.url = url.rstrip("/") + "/chat/completions"
+        ruta = partes.path.rstrip("/") + "/chat/completions"
+        self.destino = Destino(partes.hostname, puerto, (partes.hostname,), partes.scheme == "https", ruta)
         self.clave_en = clave_en
         self.plazo = plazo
 
@@ -106,27 +113,40 @@ class PorHttp:
             "model": self.nombre,
             "messages": [{"role": "system", "content": sistema}, {"role": "user", "content": mensaje}],
         }
-        peticion = urllib.request.Request(  # noqa: S310 - el esquema se comprueba al crear
-            self.url, json.dumps(cuerpo).encode(), {"Content-Type": "application/json"}
-        )
+        cabeceras = {"Content-Type": "application/json"}
         if self.clave_en:
             clave = os.environ.get(self.clave_en)
             if not clave:
                 raise IaNoContesta(f"falta la variable de entorno {self.clave_en}, con la clave de la IA")
-            peticion.add_header("Authorization", f"Bearer {clave}")
+            cabeceras["Authorization"] = f"Bearer {clave}"
         try:
-            with urllib.request.build_opener(SinRedireccion).open(peticion, timeout=self.plazo) as r:
-                recibido = json.loads(r.read(MAXIMO_BYTES))
-            eleccion = recibido["choices"][0]
+            crudo = json.dumps(cuerpo).encode()
+            r = pedir(self.destino, "POST", crudo, cabeceras, plazo=self.plazo, maximo=MAXIMO_BYTES)
+        except HttpMal as error:
+            raise IaNoContesta(f"la IA {error}") from None
+        if r.codigo in (402, 429):
+            raise SinCupo(f"la IA respondió {r.codigo}")
+        if not 200 <= r.codigo < 300:
+            raise IaNoContesta(f"la IA respondió {r.codigo}")
+        try:
+            eleccion = json.loads(r.cuerpo)["choices"][0]
             texto = eleccion["message"]["content"]
-        except urllib.error.HTTPError as error:
-            tipo = SinCupo if error.code in (402, 429) else IaNoContesta
-            raise tipo(f"la IA respondió {error.code}") from None
-        except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
-            raise IaNoContesta(f"la IA no contestó bien: {type(error).__name__}") from None
+        except (ValueError, KeyError, IndexError, TypeError, RecursionError):
+            raise IaNoContesta("la IA no contestó con el formato de OpenAI") from None
         if not isinstance(texto, str) or not texto.strip() or eleccion.get("finish_reason") not in (None, "stop"):
             raise IaNoContesta(f"la IA no terminó de contestar ({eleccion.get('finish_reason')})")
         return texto
+
+
+def sin_medias_letras(objeto: Any) -> Any:
+    """Un emoji partido («\\ud83d») entra por JSON y después no se puede guardar ni enviar."""
+    if isinstance(objeto, str):
+        return objeto.encode("utf-8", "replace").decode()
+    if isinstance(objeto, list):
+        return [sin_medias_letras(o) for o in objeto]
+    if isinstance(objeto, dict):
+        return {sin_medias_letras(k): sin_medias_letras(v) for k, v in objeto.items()}
+    return objeto
 
 
 def objeto_json(texto: str) -> dict[str, Any]:
@@ -135,10 +155,11 @@ def objeto_json(texto: str) -> dict[str, Any]:
     for inicio in re.finditer(r"\{", texto):
         try:
             objeto, _ = lector.raw_decode(texto, inicio.start())
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
         if isinstance(objeto, dict):
-            return objeto
+            limpio: dict[str, Any] = sin_medias_letras(objeto)
+            return limpio
     raise ValueError("no trae ningún objeto JSON")
 
 

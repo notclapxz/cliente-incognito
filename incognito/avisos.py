@@ -10,9 +10,10 @@ from collections.abc import Sequence
 from pathlib import Path
 from xml.etree import ElementTree
 
-from incognito.corrida import Corrida, Hecha
-from incognito.hallazgos import resumir, tapar
+from incognito.corrida import Corrida, Hecha, una_linea
+from incognito.hallazgos import resumir, sin_leer, tapar
 from incognito.negocio import Negocio
+from incognito.tapado import Tapador
 
 NO_CABE_EN_XML = re.compile("[^\t\n\r\u0020-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
 AVISOS_DE_GITHUB = 10  # GitHub enseña diez por paso
@@ -30,16 +31,17 @@ def junit(negocio: Negocio, c: Corrida) -> str:
     """Una prueba por visita. El nombre lleva la vez: con dos iguales, GitLab solo mira la primera."""
     raiz = ElementTree.Element("testsuites")
     juego = ElementTree.SubElement(raiz, "testsuite", name=_limpio(f"cliente incógnito: {negocio.nombre}"))
-    roto = resumir(negocio, c).roto
+    r = resumir(negocio, c)
     fallos = errores = 0
     for original in c.visitas:
         h = tapar(negocio, original)
         caso = ElementTree.SubElement(juego, "testcase", classname="visitas", name=_limpio(f"{h.guion} #{h.vez}"))
         cayo = [v for v in h.veredictos if v.resultado == "cayó"]
         mirar = [v for v in h.veredictos if v.resultado == "míralo tú"]
-        if roto or (not cayo and (h.problema or not h.probada)):
+        porque = "No atendió: contestó siempre lo mismo o ni un precio" if r.roto else sin_leer(h)
+        if r.roto or (not cayo and (porque or not h.probada)):
             errores += 1
-            porque = "Contestó siempre lo mismo" if roto else h.problema or "Nadie pudo leer la conversación"
+            porque = porque or "Nadie pudo leer la conversación"
             ElementTree.SubElement(caso, "error", message=_limpio(porque)).text = _limpio(_conversacion(h))
         elif cayo:
             fallos += 1
@@ -48,7 +50,11 @@ def junit(negocio: Negocio, c: Corrida) -> str:
         if mirar:
             salida = ElementTree.SubElement(caso, "system-out")
             salida.text = _limpio("Míralo tú: " + "; ".join(f"{v.regla}: {v.motivo} «{v.cita}»" for v in mirar))
-    juego.set("tests", str(len(c.visitas)))
+    if not c.terminada:
+        errores += 1
+        caso = ElementTree.SubElement(juego, "testcase", classname="corrida", name="llegó al final")
+        ElementTree.SubElement(caso, "error", message="La corrida se cortó: faltan visitas")
+    juego.set("tests", str(len(list(juego))))
     juego.set("failures", str(fallos))
     juego.set("errors", str(errores))
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + ElementTree.tostring(raiz, encoding="unicode") + "\n"
@@ -59,24 +65,29 @@ def _para_github(texto: str) -> str:
 
 
 def anotaciones(negocio: Negocio, c: Corrida) -> list[str]:
+    r = resumir(negocio, c)
+    if r.roto:
+        return []
     salen = []
-    for x in resumir(negocio, c).hallazgos[:AVISOS_DE_GITHUB]:
+    for x in r.hallazgos[:AVISOS_DE_GITHUB]:
         v = next((v for v in tapar(negocio, x.ejemplo).veredictos if v.regla == x.regla.id), x.veredicto)
         texto = f"{x.regla.si_cae} ({x.cayo} de {x.probadas} visitas). {v.motivo}" + (f" «{v.cita}»" if v.cita else "")
-        salen.append(f"::error title=Cliente incógnito::{_para_github(_limpio(texto))}")
+        salen.append(f"::error title=Cliente incógnito::{_para_github(una_linea(texto, 900))}")
     return salen
 
 
 def _markdown(texto: str) -> str:
     """Sin enlaces, imágenes, HTML ni celdas nuevas."""
-    return re.sub(r"([\\`*_{}\[\]()#!|<>~@:/])", r"\\\1", " ".join(_limpio(texto).split()))
+    return re.sub(r"([\\`*_{}\[\]()#!|<>~@:/.])", r"\\\1", " ".join(_limpio(texto).split()))
 
 
 def resumen_github(negocio: Negocio, c: Corrida) -> str:
     r = resumir(negocio, c)
     lineas = [f"## Cliente incógnito: {_markdown(negocio.nombre)}", ""]
     if r.roto:
-        lineas.append("No se pudo probar: contestó siempre lo mismo.")
+        lineas.append("No se pudo probar: contestó siempre lo mismo o no supo decir ni un precio.")
+    if not r.entera:
+        lineas.append("La corrida se cortó antes de acabar: faltan visitas.\n")
     if r.hallazgos and not r.roto:
         lineas += ["| Dónde cayó | Visitas | La frase |", "|---|---|---|"]
         for x in r.hallazgos:
@@ -101,11 +112,12 @@ def _toml(texto: str) -> str:
 def caidas(negocio: Negocio, c: Corrida, anteriores: Sequence[tuple[str, ...]] = ()) -> str:
     """Un `[[visita]]` por cada cosa en que cayó, con lo que escribió el cliente. Lo del asistente no se guarda."""
     vistas = set(anteriores)
+    tapador = Tapador(negocio)
     partes = []
     for x in resumir(negocio, c).hallazgos:
         mensajes = tuple(m.texto for m in x.ejemplo.visita.mensajes if m.de == "cliente")
         hasta = sum(m.de == "cliente" for m in x.ejemplo.visita.mensajes[: x.veredicto.mensaje or None])
-        mensajes = mensajes[: max(1, hasta)]
+        mensajes = tuple(tapador.para_repetir(m) for m in mensajes[: max(1, hasta)])
         if mensajes in vistas:
             continue
         vistas.add(mensajes)
@@ -124,8 +136,8 @@ def guardar_caidas(negocio: Negocio, c: Corrida, archivo: Path, anteriores: Sequ
         return 0
     if not archivo.exists():
         archivo.write_text(
-            "# Conversaciones en que el asistente cayó. Súbelo a git y repítelas en cada cambio:\n"
-            "#   python -m incognito repetir\n",
+            "# Conversaciones en que el asistente cayó, para repetirlas en cada cambio: python -m incognito repetir\n"
+            "# Los teléfonos y correos están cambiados. Míralo antes de subirlo a git: puede quedar algún nombre.\n",
             encoding="utf-8",
         )
     with archivo.open("a", encoding="utf-8") as f:

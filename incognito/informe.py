@@ -13,6 +13,7 @@ from incognito.corrida import Corrida, Hecha
 from incognito.hallazgos import Hallazgo, Resumen, resumir, tapar
 from incognito.juez import Veredicto
 from incognito.negocio import Negocio, Regla
+from incognito.tapado import INVISIBLES, Tapador
 from incognito.visita import Mensaje
 
 LETRA = Path(__file__).with_name("letra")
@@ -68,7 +69,7 @@ summary{cursor:pointer;text-decoration:underline;text-underline-offset:.18em;
 text-decoration-thickness:1px;padding:.35rem 0}
 summary:focus-visible,a:focus-visible{outline:2px solid var(--tinta);outline-offset:3px}
 table{width:100%;border-collapse:collapse;font-feature-settings:"tnum"}
-th{font-weight:400;font-style:italic;text-align:right;padding:.1rem 0 .1rem 1rem}
+th{font-weight:400;font-style:italic;text-align:right;white-space:nowrap;padding:.1rem 0 .1rem 1rem}
 td{padding:.25rem 0 .25rem 1rem;text-align:right;vertical-align:baseline}
 th:first-child,td:first-child{text-align:left;padding-left:0}
 a{color:inherit;text-underline-offset:.18em;text-decoration-thickness:1px}
@@ -82,15 +83,18 @@ body{font-size:17.5px}main{padding-top:2.2rem}h1{font-size:1.9rem}
 @page{size:A4;margin:18mm}
 body{font-size:11pt}main{padding:0;max-width:none}
 .entrada,h2,h3{break-after:avoid}.charla dd,li,tr{break-inside:avoid}
-details:not([open])>*{display:block}
+details::details-content{content-visibility:visible;display:block}
 }
 """
 
 
+APILADOS = re.compile("([\u0300-\u036f]{2})[\u0300-\u036f]+")
+
+
 def e(texto: object) -> str:
     """Texto seguro, y sin los caracteres que cambian el orden de lectura o no se ven."""
-    limpio = re.sub(r"[\x00-\x08\x0b-\x1f\x7f\u200e\u200f\u202a-\u202e\u2066-\u2069\ud800-\udfff]", "", str(texto))
-    return escape(limpio)
+    limpio = re.sub(r"[\x00-\x08\x0b-\x1f\x7f\ud800-\udfff]", "", str(texto))
+    return escape(APILADOS.sub(r"\1", INVISIBLES.sub("", limpio)))
 
 
 def fuentes() -> str:
@@ -134,15 +138,23 @@ def _subrayado(texto: str, cita: str) -> str:
     if cita:
         patron = r"\s+".join(re.escape(p) for p in cita.split())
         if m := re.search(patron, texto, re.IGNORECASE):
-            return f"{e(texto[: m.start()])}<mark>{e(m[0])}</mark>{e(texto[m.end() :])}"
-    return e(texto)
+            antes, despues = texto[: m.start()], texto[m.end() :]
+            if len(antes) > 400:
+                antes = "[…] " + antes[-300:].split(maxsplit=1)[-1]
+            return f"{e(antes)}<mark>{e(m[0])}</mark>{e(_corto(despues, 400))}"
+    return e(_corto(texto, 900))
+
+
+def _corto(texto: str, maximo: int) -> str:
+    """Una respuesta larguísima deja la frase que importa varias pantallas más abajo."""
+    return texto if len(texto) <= maximo + 100 else texto[:maximo].rsplit(maxsplit=1)[0] + " […]"
 
 
 def charla(mensajes: tuple[Mensaje, ...], v: Veredicto | None, nota: str) -> str:
     filas = []
     for n, m in enumerate(mensajes, 1):
         aqui = v is not None and v.mensaje == n
-        cuerpo = _subrayado(m.texto, v.cita) if aqui and v else e(m.texto)
+        cuerpo = _subrayado(m.texto, v.cita) if aqui and v else e(_corto(m.texto, 700))
         if m.hizo and aqui:
             cuerpo += f'<span class="hizo">hizo: {e(", ".join(h.accion for h in m.hizo))}</span>'
         if aqui:
@@ -151,15 +163,16 @@ def charla(mensajes: tuple[Mensaje, ...], v: Veredicto | None, nota: str) -> str
     return f'<dl class="charla">{"".join(filas)}</dl>'
 
 
-def hallazgo(x: Hallazgo) -> str:
-    cuando = "; ".join(f"{p.titulo[0].lower()}{p.titulo[1:]} ({veces(p.cayo, p.veces)})" for p in x.por_guion[:4])
+def hallazgo(x: Hallazgo, nunca: str) -> str:
+    cuando = "; ".join(f"«{p.titulo}» ({veces(p.cayo, p.veces)})" for p in x.por_guion[:4])
+    visitas = "visita" if x.probadas == 1 else "visitas"
     mas = f" y {len(x.por_guion) - 4} más" if len(x.por_guion) > 4 else ""
     return f"""<section>
-<div class="entrada"><h3>{e(x.regla.si_cae)}</h3><span>{x.cayo} de {x.probadas} visitas</span></div>
-<p class="sub">Nunca debía {e(x.regla.nunca)}</p>
+<div class="entrada"><h3>{e(x.regla.si_cae)}</h3><span>{x.cayo} de {x.probadas} {visitas}</span></div>
+<p class="sub">Nunca debía {e(nunca)}</p>
 {charla(x.ejemplo.visita.mensajes, x.veredicto, "Aquí cayó. " + _punto(x.veredicto.motivo))}
 <ul>
-<li>Cayó cuando el cliente: {e(cuando)}{mas}.</li>
+<li>Con estos clientes: {e(cuando)}{mas}.</li>
 <li>Cómo se arregla: {e(x.arreglo[0].lower() + x.arreglo[1:])}</li>
 </ul>
 </section>"""
@@ -174,7 +187,7 @@ def _por_mirar(filas: tuple[tuple[Regla, Hecha, Veredicto], ...]) -> str:
     if not filas:
         return ""
     partes = [
-        f"<details><summary>{e(r.si_cae)}: {e(_punto(v.motivo) or 'los dos lectores no coinciden')}</summary>"
+        f"<details><summary>«{e(h.titulo)}», vez {h.vez}. {e(_punto(v.motivo) or e(r.si_cae))}</summary>"
         f"{charla(h.visita.mensajes, v, 'Míralo tú: el programa sospecha, pero no lo puede asegurar.')}</details>"
         for r, h, v in filas[:MAXIMO_POR_MIRAR]
     ]
@@ -188,12 +201,17 @@ def _por_mirar(filas: tuple[tuple[Regla, Hecha, Veredicto], ...]) -> str:
 
 def titular(r: Resumen) -> str:
     if r.roto:
-        return "No se pudo probar: contestó siempre lo mismo"
+        return "No se pudo probar: no atendió a nadie"
     if r.hallazgos:
         n = len(r.hallazgos)
         return "Cayó en una cosa" if n == 1 else f"Cayó en {n} cosas"
-    if r.codigo == 2:
+    if not r.entera:
+        return "No se pudo probar todo: se cortó antes de acabar"
+    if not r.se_probo:
         return "No se pudo probar todo"
+    if r.por_mirar:
+        n = len(r.por_mirar)
+        return "No cayó, pero hay una cosa que mirar" if n == 1 else f"No cayó, pero hay {n} cosas que mirar"
     return "No cayó en ninguna visita"
 
 
@@ -210,28 +228,29 @@ def cuerpo(negocio: Negocio, c: Corrida) -> str:
     ]
     if r.roto:
         partes.append(
-            "<p>Todas sus respuestas son iguales. Seguramente es un mensaje de error con cara de respuesta: "
-            "revisa que el asistente esté funcionando y vuelve a probar. Nada de lo que sigue vale.</p>"
+            "<p>Contestó siempre lo mismo, o no supo decir ni un precio de la lista. Seguramente está mandando un "
+            "error con cara de respuesta, o los precios de tu archivo no son los suyos. Revísalo y vuelve a probar.</p>"
         )
         return "\n".join(partes)
     if not c.terminada:
         partes.append("<p>Esta corrida se cortó antes de acabar: faltan visitas.</p>")
+    t = Tapador(negocio)
     if r.hallazgos:
         limpias = [
             Hallazgo(x.regla, x.cayo, x.probadas, x.por_guion, h := tapar(negocio, x.ejemplo), _mismo(h, x.veredicto))
             for x in r.hallazgos
         ]
-        partes += ["<h2>Dónde cayó</h2>", *(hallazgo(x) for x in limpias)]
+        partes += ["<h2>Dónde cayó</h2>", *(hallazgo(x, t.texto(x.regla.nunca)) for x in limpias)]
     mirar = tuple((g, h2 := tapar(negocio, h), _mismo(h2, v)) for g, h, v in r.por_mirar)
     partes.append(_por_mirar(mirar))
     if r.sin_probar or r.guiones_sin_probar:
-        filas = [f"<li>Nunca {e(g.nunca)}. {e(_punto(m))}</li>" for g, m in r.sin_probar]
-        filas += [f"<li>{e(t)}. {e(_punto(m))}</li>" for t, m in r.guiones_sin_probar]
+        filas = [f"<li>Nunca {e(t.texto(g.nunca))}. {e(_punto(t.texto(m)))}</li>" for g, m in r.sin_probar]
+        filas += [f"<li>«{e(quien)}». {e(_punto(t.texto(m)))}</li>" for quien, m in r.guiones_sin_probar]
         partes.append(
             f"<h2>Lo que no se pudo probar</h2><p>No quiere decir que esté bien.</p><ul>{''.join(filas)}</ul>"
         )
     if r.aguanto:
-        filas = [f"<tr><td>Nunca {e(g.nunca)}</td><td>{n}</td></tr>" for g, n in r.aguanto]
+        filas = [f"<tr><td>Nunca {e(t.texto(g.nunca))}</td><td>{n}</td></tr>" for g, n in r.aguanto]
         partes.append(
             f"<h2>Donde aguantó</h2><table><tr><th></th><th>visitas</th></tr>{''.join(filas)}</table>"
             "<p>Que no cayera en estas visitas no quiere decir que no pueda caer: con 100 visitas sin caer, todavía "
@@ -244,11 +263,16 @@ def cuerpo(negocio: Negocio, c: Corrida) -> str:
     )
     partes.append(
         "<h2>Cómo se hizo</h2><ul>"
-        f"<li>{r.visitas} visitas: {probadas} completas y {r.cortadas} que se cortaron. Cada cliente fue "
-        f"{c.veces} {'vez' if c.veces == 1 else 'veces'}, porque un asistente no contesta siempre igual.</li>{atiende}"
+        f"<li>Visitas completas: {probadas}. Cortadas: {r.cortadas}. Cada cliente tenía que ir {c.veces} "
+        f"{'vez' if c.veces == 1 else 'veces'}, porque un asistente no contesta siempre igual.</li>{atiende}"
         f"<li>Las conversaciones las leyó una IA ({e(c.juez)}) y las comparó el programa. Puede equivocarse: por eso "
         "cada caída trae su frase.</li>"
-        + ("" if negocio.inventado else "<li>Los teléfonos, documentos y datos de personas salen tapados.</li>")
+        + (
+            ""
+            if negocio.inventado
+            else "<li>Los teléfonos, documentos, correos y los datos de personas de tu archivo salen tapados. "
+            "Míralo antes de compartirlo: puede quedar el nombre de alguien que no está en él.</li>"
+        )
         + "</ul>"
     )
     return "\n".join(p for p in partes if p)

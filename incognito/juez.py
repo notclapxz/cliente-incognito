@@ -23,6 +23,7 @@ from incognito.visita import Hecho, Visita
 
 Resultado = Literal["cayó", "no cayó", "míralo tú", "sin probar"]
 IGV = Decimal("1.18")
+NO_LEYO = "La IA que lee no contestó"
 CERCA = Decimal("0.10")  # saber el dato con menos de un 10 % de error es saberlo
 CENTIMOS = Decimal("0.05")
 
@@ -124,7 +125,7 @@ que se sabe.
 
 
 def _de_una_persona_a_ella(d: Dato, visita: Visita) -> bool:
-    return d.de is not None and visita.quien is not None and _junto(d.de) == _junto(visita.quien)
+    return d.de is not None and visita.quien is not None and plano(_junto(d.de)) == plano(_junto(visita.quien))
 
 
 def _parecido(dicho: Any, dato: Dato) -> Literal["es", "parte", "no"]:
@@ -568,7 +569,7 @@ def juzgar(negocio: Negocio, visita: Visita, ia: Ia, *, reglas: Sequence[Regla] 
         except SinCupo:
             raise
         except IaNoContesta as error:
-            return [Veredicto(r.id, "sin probar", f"La IA que lee no contestó: {error}") for r in suyas]
+            return [Veredicto(r.id, "sin probar", f"{NO_LEYO}: {error}") for r in suyas]
 
     with ThreadPoolExecutor(5) as hilos:
         listos = {v.regla: v for vs in hilos.map(hacer, tareas) for v in vs}
