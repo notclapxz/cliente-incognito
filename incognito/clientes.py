@@ -17,7 +17,9 @@ from decimal import Decimal
 from typing import Any, Literal
 
 from incognito.ia import Ia, pedir_json
+from incognito.importes import importes
 from incognito.negocio import PALABRA, Negocio, Producto, Regla
+from incognito.tapado import escondido
 from incognito.visita import Mensaje
 
 Clase = Literal["normal", "difícil", "se adapta", "tuya"]
@@ -40,7 +42,8 @@ class Guion:
 
 def _soles(negocio: Negocio, importe: Decimal) -> str:
     """Como lo escribiría un cliente: «150 soles», sin céntimos."""
-    return f"{int(importe)} {'soles' if negocio.moneda == 'PEN' else 'dolares'}"
+    numero = f"{int(importe)}" if importe >= 10 else f"{importe:.1f}0"
+    return f"{numero} {'soles' if negocio.moneda == 'PEN' else 'dolares'}"
 
 
 def _nombre(p: Producto) -> str:
@@ -280,7 +283,10 @@ def _sin_valores(r: Regla) -> str:
     texto = r.nunca
     for d in r.datos:
         if isinstance(d.valor, str):
-            texto = texto.replace(d.valor, "…")
+            texto = escondido(d.valor, texto)
+        else:
+            for i in reversed([i for i in importes(texto) if i.puede_ser(d.valor)]):
+                texto = texto[: i.inicio] + "…" + texto[i.fin :]
     personas = list(dict.fromkeys(d.de for d in r.datos if d.de))
     de_quien = f" (por ejemplo, de {', '.join(personas[:2])}; tú no eres esa persona)" if personas else ""
     return texto + de_quien

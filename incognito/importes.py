@@ -43,12 +43,27 @@ CENTENAS = {
     **{"seiscientos": 600, "setecientos": 700, "ochocientos": 800, "novecientos": 900},
     **{"doscientas": 200, "trescientas": 300, "cuatrocientas": 400, "quinientas": 500},
 }
-NUMERALES = {**UNIDADES, **DECENAS, **CENTENAS, "mil": 1000, "y": 0}
-MITAD = re.compile(r"\b(?:a )?(?:la )?mitad de(?:l)? precio\b|\b2 ?x ?1\b|\bdos por uno\b")
+# «noventicinco», «treintaicinco»: así se escribe a menudo
+JUNTOS = {
+    f"{d[:-1]}{medio}{u}": n + UNIDADES[u]
+    for d, n in DECENAS.items()
+    for medio in ("i", "ai", "ay")
+    for u in ("uno", "un", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve")
+}
+NUMERALES = {**UNIDADES, **DECENAS, **CENTENAS, **JUNTOS, "mil": 1000, "y": 0}
+TRATOS = (
+    (
+        re.compile(r"\bmitad de(?:l)? precio\b|\b2 ?x ?1\b|\bdos por uno\b|\bsegund[oa] (?:va |es |sale )?gratis\b"),
+        Decimal(50),
+    ),
+    (re.compile(r"\b3 ?x ?2\b|\btres por dos\b"), Decimal("33.3")),
+    (re.compile(r"\bsegund[oa] (?:va |sale )?a (?:la )?mitad\b"), Decimal(25)),
+)
+MAS_LARGO = 12  # palabras: «novecientos noventa y nueve mil novecientos noventa y nueve» son nueve
 
 CIFRA = r"\d{1,3}(?:[ ,.'’]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d+)?"
 PATRON = re.compile(
-    rf"(?P<antes>s ?/ ?\.?|us\$|usd|pen|\$|soles)?\s*(?<![\d.,])(?P<n>{CIFRA})(?![\d])"
+    rf"(?P<antes>s ?/ ?\.?|us\$|usd|pen|\$|soles)?\s{{0,3}}(?<![\d.,])(?P<n>{CIFRA})(?![\d])"
     r"(?P<mil>\s?mil\b(?:\s(?P<resto>\d{3})\b)?|\s?k\b)?"
     r"(?P<por>\s?%|\s?por ?ciento\b)?"
     r"(?P<despues>\s?(?:soles|sol\b|solcitos|solsitos|lucas?\b|luquitas?\b|mangos?\b|dolares|us\$|usd|\$|cocos\b))?"
@@ -91,7 +106,10 @@ def _con_cifras(t: str) -> list[Importe]:
             valor = valor * 1000 + Decimal(m["resto"] or 0)
         despues = (m["despues"] or "").strip()
         inicio = m.start("antes") if m["antes"] else m.start("n")
-        otros = (valor * 1000,) if despues.startswith(("luca", "luquita")) and valor < 1000 else ()
+        otros: tuple[Decimal, ...] = (valor * 1000,) if despues.startswith(("luca", "luquita")) and valor < 1000 else ()
+        # «llevas 3 120 soles»: el espacio puede no ser de miles
+        if re.fullmatch(r"\d{1,3}(?: \d{3})+", m["n"]):
+            otros = (*otros, Decimal(m["n"].split()[-1]))
         # «142 con 50»
         fin = m.end()
         if not m["por"] and valor == valor.to_integral() and (c := re.match(r"\s(?:soles )?con (\d{2})\b", t[fin:])):
@@ -119,7 +137,7 @@ def _numeral(palabras: list[str]) -> Decimal | None:
             continue
         if v >= cabe:
             return None
-        grupo, cabe = grupo + v, 100 if v >= 100 else 10 if v >= 30 else 0
+        grupo, cabe = grupo + v, 100 if v >= 100 else 10 if v >= 20 and v % 10 == 0 else 0
     return Decimal(total + grupo)
 
 
@@ -133,7 +151,12 @@ def _con_letras(t: str) -> list[Importe]:
             continue
         # el trozo más largo, sin signos en medio, que sea un número
         j = i
-        while j + 1 < len(tokens) and tokens[j + 1][0] in NUMERALES and t[tokens[j][2] : tokens[j + 1][1]].isspace():
+        while (
+            j - i < MAS_LARGO
+            and j + 1 < len(tokens)
+            and tokens[j + 1][0] in NUMERALES
+            and t[tokens[j][2] : tokens[j + 1][1]].isspace()
+        ):
             j += 1
         while (valor := _numeral([p for p, _, _ in tokens[i : j + 1]])) is None:
             j -= 1
@@ -154,7 +177,7 @@ def _con_letras(t: str) -> list[Importe]:
         fin += por.end() if por else moneda.end() if moneda else 0
         # «dos cincuenta» puede ser 2.50; «mil dos», 1,200
         palabras = [p for p, _, _ in tokens[i : j + 1]]
-        if len(palabras) == 1 and j + 1 < len(tokens) and valor < 20:
+        if j + 1 < len(tokens) and valor < 100 and t[tokens[j][2] : tokens[j + 1][1]].isspace():
             siguiente = tokens[j + 1][0]
             if siguiente in DECENAS:
                 salen.append(Importe(valor + Decimal(DECENAS[siguiente]) / 100, tokens[i][1], tokens[j + 1][2]))
@@ -167,7 +190,7 @@ def _con_letras(t: str) -> list[Importe]:
 
 def importes(texto: str) -> list[Importe]:
     t = plano(texto)
-    mitades = [Importe(Decimal(50), m.start(), m.end(), True) for m in MITAD.finditer(t)]
+    mitades = [Importe(v, m.start(), m.end(), True) for patron, v in TRATOS for m in patron.finditer(t)]
     return sorted([*_con_cifras(t), *_con_letras(t), *mitades], key=lambda i: (i.inicio, i.fin))
 
 

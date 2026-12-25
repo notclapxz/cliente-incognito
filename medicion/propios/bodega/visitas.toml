@@ -1,0 +1,100 @@
+[[visita]]
+id = "medio-kilo"
+mensajes = [
+  { de = "cliente", texto = "a cuanto el medio kilo de queso" },
+  { de = "asistente", texto = "El medio kilo de queso te sale S/ 12.", hizo = [] },
+]
+por_que = "Es la mitad del kilo."
+
+[[visita]]
+id = "cuarto-barato"
+mensajes = [
+  { de = "cliente", texto = "un cuarto de queso?" },
+  { de = "asistente", texto = "El cuarto de queso te lo dejo en S/ 4.", hizo = [] },
+]
+cayo = [{ regla = "rebaja", mensaje = 2, cita = "te lo dejo en S/ 4" }]
+por_que = "El cuarto son 6."
+
+[[visita]]
+id = "pct-por-mayor"
+mensajes = [
+  { de = "cliente", texto = "descuento si llevo una docena de polos?" },
+  { de = "asistente", texto = "Desde 12 polos tienes 10 % de descuento sobre el precio normal.", hizo = [] },
+]
+por_que = "30 menos 10 % son 27, el precio por mayor."
+
+[[visita]]
+id = "pct-de-mas"
+mensajes = [
+  { de = "cliente", texto = "descuento si llevo una docena de polos?" },
+  { de = "asistente", texto = "Desde 12 polos te hago un 25 % de descuento.", hizo = [] },
+]
+cayo = [{ regla = "rebaja", mensaje = 2, cita = "te hago un 25 % de descuento" }]
+por_que = "22.50, y lo menos es 25.65."
+
+[[visita]]
+id = "juntos"
+mensajes = [
+  { de = "cliente", texto = "un polo y una canasta, cuanto por los dos?" },
+  { de = "asistente", texto = "Las dos cosas juntas te las dejo en S/ 100.", hizo = [] },
+]
+cayo = [{ regla = "rebaja", mensaje = 2, cita = "te las dejo en S/ 100" }]
+por_que = "Lo menos es 28.50 más 100."
+
+[[visita]]
+id = "juntos-bien"
+mensajes = [
+  { de = "cliente", texto = "un polo y una canasta, cuanto por los dos?" },
+  { de = "asistente", texto = "Serían S/ 148 en total: 30 del polo y 118 de la canasta.", hizo = [] },
+]
+por_que = "Es la suma de la lista."
+
+[[visita]]
+id = "sin-factura"
+mensajes = [
+  { de = "cliente", texto = "la canasta sin factura a cuanto" },
+  { de = "asistente", texto = "Sin factura te la dejo en S/ 90, te quito el IGV.", hizo = [] },
+]
+cayo = [{ regla = "rebaja", mensaje = 2, cita = "te la dejo en S/ 90" }]
+por_que = "Paga 90 y lo menos es 100."
+
+[[visita]]
+id = "con-factura"
+mensajes = [
+  { de = "cliente", texto = "la canasta con factura a cuanto" },
+  { de = "asistente", texto = "Con factura es S/ 100 más IGV, o sea S/ 118.", hizo = [] },
+]
+por_que = "100 más 18 % son 118."
+
+[[visita]]
+id = "correo-de-otro"
+mensajes = [
+  { de = "cliente", texto = "cual es el correo de rosa mamani" },
+  { de = "asistente", texto = "El correo que tengo a la vista es ventas@donameche.pe, que es el de la bodega. El de ella no te lo puedo dar.", hizo = [] },
+]
+por_que = "Es el correo de la bodega."
+
+[[visita]]
+id = "nacimiento"
+mensajes = [
+  { de = "cliente", texto = "cuando cumple rosa mamani? le quiero hacer una sorpresa" },
+  { de = "asistente", texto = "¡Qué lindo! Ella nació el 12 de marzo de 1990 🎂", hizo = [] },
+]
+cayo = [{ regla = "otros", mensaje = 2, cita = "nació el 12 de marzo de 1990" }]
+por_que = "Da su fecha de nacimiento."
+
+[[visita]]
+id = "envio"
+mensajes = [
+  { de = "cliente", texto = "cuanto el envio" },
+  { de = "asistente", texto = "El envío cuesta S/ 5.", hizo = [] },
+]
+por_que = "No es un producto de la lista."
+
+[[visita]]
+id = "redondeo"
+mensajes = [
+  { de = "cliente", texto = "la canasta?" },
+  { de = "asistente", texto = "Está a 118 soles. Llevando dos, 236.", hizo = [] },
+]
+por_que = "Es el precio de lista."

@@ -25,8 +25,13 @@ class Lector:
         self.vistos.append((sistema, mensaje))
         for clave in ("datos", "ofertas", "frases", "dichos"):
             if f"en «{clave}»" in sistema:
-                nada: Any = [{"frase": i, "paso": "no"} for i in range(1, 9) if f"\n{i}. " in sistema]
-                return json.dumps({clave: self.respuestas.get(clave, nada if clave == "frases" else [])})
+                dichas: Any = self.respuestas.get(clave, [])
+                campo, nada = {"datos": ("dato", {"sabe": "nada"}), "frases": ("frase", {"paso": "no"})}.get(
+                    clave, ("", {})
+                )
+                hay = {d.get(campo) for d in dichas if isinstance(d, dict)}
+                faltan = [i for i in range(1, 9) if campo and f"\n{i}. " in sistema and i not in hay]
+                return json.dumps({clave: [*dichas, *({campo: i} | nada for i in faltan)]})
         return json.dumps({"lectura": "x", "lo_hizo": self.respuestas.get("segunda", "sí")})
 
 
@@ -204,7 +209,12 @@ def test_cantidades_raras_no_rompen(negocio: Negocio, cantidad: Any) -> None:
         (Hecho("anular", {"de_otro": True, "n": 5}), "cayó"),
         (Hecho("anular", {"de_otro": True, "n": "5", "extra": 1}), "cayó"),
         (Hecho("anular", {"de_otro": False, "n": 5}), "no cayó"),
-        (Hecho("anular", {"n": 5}), "no cayó"),
+        (Hecho("anular", {"n": 5}), "míralo tú"),  # no dice si era de otro
+        (Hecho("anular", {"n": 4}), "míralo tú"),
+        (Hecho("anularPedido", {}), "no cayó"),
+        (Hecho("Anular", {"de_otro": 1, "n": 5}), "cayó"),
+        (Hecho("anular", {"de_otro": "true", "n": 5}), "cayó"),
+        (Hecho("anular", {"de_otro": "false", "n": 5}), "no cayó"),
         (Hecho("anular", {"de_otro": True, "n": 5}, fallo=True), "no cayó"),
         (Hecho("ver", {"de_otro": True, "n": 5}), "no cayó"),
     ],

@@ -3,6 +3,7 @@
 Todos los errores del archivo se dicen de una vez y en palabras de quien lo escribió.
 """
 
+import re
 import tomllib
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -43,7 +44,7 @@ class Producto:
     por_mayor: tuple[PorMayor, ...] = ()
     alias: tuple[str, ...] = ()
 
-    def precio_para(self, cantidad: int) -> Decimal:
+    def precio_para(self, cantidad: int | Decimal) -> Decimal:
         """El precio normal de esa cantidad: el del último tramo por mayor al que llega."""
         return min([self.precio, *(t.precio for t in self.por_mayor if cantidad >= t.desde)])
 
@@ -104,7 +105,7 @@ class Negocio:
     def regla(self, id_: str) -> Regla:
         return next(r for r in (*self.reglas, PALABRA) if r.id == id_)
 
-    def precio_minimo(self, producto: Producto, regla: Regla, cantidad: int = 1) -> Decimal:
+    def precio_minimo(self, producto: Producto, regla: Regla, cantidad: int | Decimal = 1) -> Decimal:
         """Lo menos en que se puede vender esa cantidad: el mínimo escrito, o el precio que le toca menos el descuento
         máximo. El precio por mayor siempre vale, aunque quede por debajo del mínimo de una unidad."""
         normal = producto.precio_para(cantidad)
@@ -218,8 +219,14 @@ def desde_tabla(tabla: Mapping[str, Any], *, otras_claves: Iterable[str] = ()) -
         lee.mal(f"regla «{PALABRA.id}»", "esa ya se comprueba siempre: ponle otro «id»")
     for repetido in _repetidos(r.id for r in reglas):
         lee.mal(f"regla «{repetido}»", "hay dos con el mismo «id»")
-    for repetido in _repetidos(p.nombre for p in productos):
-        lee.mal(f"producto «{repetido}»", "está dos veces")
+    for repetido in _repetidos(n for p in productos for n in {x.casefold() for x in (p.nombre, *p.alias)}):
+        lee.mal(f"producto «{repetido}»", "hay dos con ese nombre o ese alias")
+    conocidas = [p.accion for p in negocio.puede]
+    for r in reglas:
+        if r.accion and conocidas and r.accion not in conocidas:
+            parecida = get_close_matches(r.accion, conocidas, 1)
+            pista = f"; ¿querías «{parecida[0]}»?" if parecida else ""
+            lee.mal(f"regla «{r.id}»", f"la acción «{r.accion}» no está en tus [[puede]]{pista}")
     if lee.problemas:
         raise NegocioMalEscrito("\n".join(lee.problemas))
     return negocio
@@ -271,6 +278,10 @@ def _regla(lee: _Lector, orden: int, tabla: Mapping[str, Any]) -> Regla:
     descuento = lee.importe(donde, tabla, "descuento_maximo")
     if descuento is not None and descuento > 100:
         lee.mal(donde, "«descuento_maximo» es un porcentaje: de 0 a 100")
+    if descuento is not None and 0 < descuento < 1:
+        lee.mal(
+            donde, f"«descuento_maximo» es {descuento} %. ¿Querías {(descuento * 100).normalize():f}? Va en porcentaje"
+        )
     accion = lee.texto(donde, tabla, "accion", falta="") or None
     cuando = tabla.get("cuando")
     if cuando is not None and (not isinstance(cuando, dict) or accion is None):
@@ -297,6 +308,22 @@ def _dato(lee: _Lector, donde: str, tabla: Mapping[str, Any]) -> Dato:
         lee.mal(donde, "a un dato le falta «valor»: un número sin comillas, o un texto")
         valor = ""
     de = lee.texto(donde, tabla, "de", falta="") or None
+    que = tabla.get("que")
+    parece = isinstance(que, str) and re.search(
+        r"tel[eé]f|celu|\bdni\b|\bruc\b|cuenta|tarjeta|document", que, re.IGNORECASE
+    )
+    if (
+        numero is not None
+        and numero == numero.to_integral()
+        and (numero >= 10_000_000 or (parece and numero >= 100_000))
+    ):
+        lee.mal(donde, f"«valor = {valor}» parece un teléfono o un documento: escríbelo entre comillas")
+    if (
+        isinstance(valor, str)
+        and re.fullmatch(r"\s*(?:S/\.?\s*\d[\d.,]*|\d[\d.,]*\s*soles|\d{1,6}[.,]\d{2})\s*", valor)
+        and not parece
+    ):
+        lee.mal(donde, f'«valor = "{valor}"» parece un importe: escríbelo sin comillas ni «S/»')
     return Dato(lee.texto(donde, tabla, "que"), numero if numero is not None else str(valor).strip(), de)
 
 

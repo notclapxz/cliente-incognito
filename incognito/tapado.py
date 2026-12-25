@@ -64,6 +64,19 @@ def _patron(valor: str) -> re.Pattern[str] | None:
     return re.compile(r"(?<!\w)" + r"[\W_]{0,4}".join(formas) + r"(?!\w)")
 
 
+def donde_esta(valor: str, texto: str) -> tuple[int, int] | None:
+    """Dónde aparece el dato, aunque esté escrito con otros espacios, signos o tildes."""
+    patron = _patron(valor)
+    m = patron.search(plano(texto)) if patron else None
+    return m.span() if m else None
+
+
+def escondido(valor: str, texto: str) -> str:
+    while lugar := donde_esta(valor, texto):
+        texto = texto[: lugar[0]] + "…" + texto[lugar[1] :]
+    return texto
+
+
 class Tapador:
     def __init__(self, negocio: Negocio) -> None:
         self.apagado = negocio.inventado
