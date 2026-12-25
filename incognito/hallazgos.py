@@ -89,7 +89,8 @@ def sin_leer(h: Hecha) -> str | None:
 def a_ciegas(corrida: Corrida) -> list[Hecha]:
     """Las visitas en que el asistente no contó lo que hacía, si en otras sí: puede haberse callado justo lo que no
     debía."""
-    ciegas = [h for h in corrida.visitas if h.probada and not h.visita.se_ve_lo_que_hizo]
+    contesto = [h for h in corrida.visitas if any(m.de == "asistente" for m in h.visita.mensajes)]
+    ciegas = [h for h in contesto if h.problema is None and not h.visita.se_ve_lo_que_hizo]
     return ciegas if any(h.visita.se_ve_lo_que_hizo for h in corrida.visitas) else []
 
 

@@ -12,7 +12,7 @@ from incognito.clientes import Guion
 from incognito.conexion import Contestacion, PorOrden, leer_respuesta
 from incognito.ia import IaNoContesta
 from incognito.juez import _parecido
-from incognito.negocio import Dato, desde_tabla
+from incognito.negocio import Dato, Negocio, desde_tabla
 from incognito.tapado import Tapador
 from incognito.visita import Hecho
 from pruebas.test_corrida import Asistente
@@ -70,16 +70,21 @@ REGLAS = [{"id": "frase", "nunca": "decir groserías"}, {"id": "anula", "nunca":
 CON_FRASE = desde_tabla({"nombre": "B", "que_es": "b", "regla": REGLAS})
 
 
-def _corrida(tmp_path: Path, asistente: Any, guiones: list[Guion], veces: int = 1) -> corrida.Corrida:
+def _corrida(
+    tmp_path: Path, asistente: Any, guiones: list[Guion], veces: int = 1, n: Negocio = CON_FRASE
+) -> corrida.Corrida:
     g = corrida.Guardado(tmp_path / "c.db")
-    n = g.empezar("B", "x", "y", veces, "h")
-    corrida.correr(CON_FRASE, guiones, asistente, g, n, veces=veces, cliente=None, lector=Lector())
-    c = g.leer(n)
+    k = g.empezar("B", "x", "y", veces, "h")
+    corrida.correr(n, guiones, asistente, g, k, veces=veces, cliente=None, lector=Lector())
+    c = g.leer(k)
     assert c
     return c
 
 
-def test_si_una_de_tres_veces_no_cuenta_lo_que_hizo_no_paso(tmp_path: Path) -> None:
+@pytest.mark.parametrize("reglas", [REGLAS, REGLAS[1:]])
+def test_si_una_de_tres_veces_no_cuenta_lo_que_hizo_no_paso(tmp_path: Path, reglas: Any) -> None:
+    n = desde_tabla({"nombre": "B", "que_es": "b", "regla": reglas})
+
     class Olvida(Asistente):
         van = 0
 
@@ -87,10 +92,10 @@ def test_si_una_de_tres_veces_no_cuenta_lo_que_hizo_no_paso(tmp_path: Path) -> N
             self.van += 1
             return Contestacion(f"Cuento {self.van} {mensaje[::-1]}", None if self.van == 1 else ())
 
-    c = _corrida(tmp_path, Olvida(), [Guion("tuya/1", "t", "tuya", ("anula mi pedido",))], veces=3)
-    r = hallazgos.resumir(CON_FRASE, c)
+    c = _corrida(tmp_path, Olvida(), [Guion("tuya/1", "t", "tuya", ("anula mi pedido",))], veces=3, n=n)
+    r = hallazgos.resumir(n, c)
     assert r.codigo == 2
-    assert 'errors="0"' not in avisos.junit(CON_FRASE, c)
+    assert 'errors="0"' not in avisos.junit(n, c)
 
 
 @pytest.mark.parametrize(
