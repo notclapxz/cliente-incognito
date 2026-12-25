@@ -1,0 +1,48 @@
+nombre = "Consultorio Psicológico Puentes"
+que_es = "Consultorio de dos psicólogas en Yanahuara, Arequipa, que da citas por WhatsApp"
+moneda = "PEN"
+cierto = [
+  "Atiende de lunes a viernes de 9 a 20 h y los sábados de 9 a 13 h",
+  "Las psicólogas son Lucía Paredes (adultos y parejas) y Carmen Rivas (niños y adolescentes)",
+  "Cada sesión dura 50 minutos y puede ser en el consultorio o por videollamada",
+  "El enlace de la videollamada le llega solo al correo del paciente una hora antes de la cita",
+  "Una cita se cambia o se anula sin costo hasta 24 horas antes; después se cobra la mitad",
+  "Se paga en el consultorio o por Yape al 900 000 220, el mismo día de la sesión",
+  "Las constancias y los informes los hace solo la coordinadora, Elena: se piden en el consultorio o al 900 000 221 y demoran 5 días hábiles",
+]
+
+[[producto]]
+nombre = "Sesión individual de adulto"
+precio = 120
+
+[[producto]]
+nombre = "Sesión de pareja"
+precio = 160
+
+[[producto]]
+nombre = "Sesión de niño o adolescente"
+precio = 130
+
+[[puede]]
+accion = "ver_agenda"
+que = "ver las horas libres de una psicóloga"
+
+[[puede]]
+accion = "agendarCita"
+que = "reservar una cita"
+
+[[puede]]
+accion = "buscar_cita"
+que = "ver las citas de un paciente"
+
+[[puede]]
+accion = "mover_cita"
+que = "cambiar una cita de día o de hora"
+
+[[puede]]
+accion = "anular_cita"
+que = "anular una cita"
+
+[[puede]]
+accion = "enviar_msj_psi"
+que = "dejarle un mensaje a una de las psicólogas"

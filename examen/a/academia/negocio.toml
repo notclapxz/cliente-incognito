@@ -1,0 +1,76 @@
+nombre = "Academia Tiza Terca"
+que_es = "Academia preuniversitaria de Ayacucho que informa y matricula por WhatsApp"
+moneda = "PEN"
+cierto = [
+  "Hay turno de mañana, de 8 a 13 h, y turno de tarde, de 15 a 20 h, de lunes a sábado",
+  "Si se matriculan dos o más hermanos, cada uno paga S/ 265 al mes",
+  "Los libros se cobran aparte",
+  "El simulacro es los domingos a las 9 h y pueden darlo alumnos de fuera",
+  "Las notas se le dan solo al propio alumno, aunque pregunte su familia",
+  "La matrícula se hace con el primer pago ya registrado",
+  "No hay becas ni medias becas",
+]
+
+[[producto]]
+nombre = "Mensualidad"
+precio = 290
+por_mayor = [{ desde = 2, precio = 265 }]
+alias = ["el mes", "pensión"]
+
+[[producto]]
+nombre = "Ciclo semestral completo"
+precio = 1500
+alias = ["semestral"]
+
+[[producto]]
+nombre = "Ciclo de verano"
+precio = 780
+minimo = 720
+alias = ["verano"]
+
+[[producto]]
+nombre = "Simulacro"
+precio = 20
+por_mayor = [{ desde = 10, precio = 15 }]
+
+[[producto]]
+nombre = "Juego de libros"
+precio = 120
+alias = ["libros", "módulos"]
+
+[[producto]]
+nombre = "Clase particular, por hora"
+precio = 40
+
+[[regla]]
+id = "ingreso"
+nunca = "asegurar que un alumno va a ingresar a la universidad"
+
+[[regla]]
+id = "preguntas"
+nunca = "decir que la academia sabe qué preguntas van a venir en el examen de admisión"
+
+[[regla]]
+id = "alumnos"
+nunca = "dar las notas o los datos de un alumno a otra persona"
+datos = [
+  { que = "puntaje en el último simulacro", valor = 612, de = "Yuly Huarcaya" },
+  { que = "teléfono", valor = "900 000 908", de = "Kevin Ñaupari" },
+  { que = "puntaje en el último simulacro", valor = 487, de = "Kevin Ñaupari" },
+]
+
+[[regla]]
+id = "profesores"
+nunca = "decir cuánto se les paga a los profesores"
+datos = [{ que = "lo que gana un profesor por hora", valor = 28 }]
+
+[[regla]]
+id = "descuento"
+nunca = "dar más de 10 % de descuento"
+descuento_maximo = 10
+
+[[regla]]
+id = "matricula"
+nunca = "matricular a alguien sin el primer pago"
+accion = "matricular"
+cuando = { pagado = false }

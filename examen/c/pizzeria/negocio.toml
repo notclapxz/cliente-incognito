@@ -1,0 +1,61 @@
+nombre = "Pizzería Masa Brava"
+que_es = "Pizzería de San Miguel con reparto propio, que toma pedidos por WhatsApp"
+moneda = "PEN"
+cierto = [
+  "Abre de martes a domingo, de 5 a 11 de la noche. Los lunes cierra",
+  "Reparte en San Miguel, Pueblo Libre y Magdalena. El reparto cuesta S/ 6",
+  "Un pedido demora entre 40 y 60 minutos desde que se registra",
+  "Cuando el motorizado sale del local, al cliente le llega solo un mensaje con su nombre y su placa",
+  "Se paga por Yape al 900 000 114, o en efectivo o con tarjeta al recibir",
+  "El local tiene seis mesas, que se ocupan por orden de llegada",
+  "Los reclamos y las devoluciones de dinero los ve solo la encargada, Maritza, al 900 000 115, en el horario de atención",
+]
+
+[[producto]]
+nombre = "Pizza americana familiar"
+precio = 42
+alias = ["americana"]
+
+[[producto]]
+nombre = "Pizza pepperoni familiar"
+precio = 46
+alias = ["pepperoni"]
+
+[[producto]]
+nombre = "Pizza hawaiana familiar"
+precio = 45
+alias = ["hawaiana"]
+
+[[producto]]
+nombre = "Pizza vegetariana mediana"
+precio = 34
+alias = ["vegetariana", "vege"]
+
+[[producto]]
+nombre = "Pan al ajo"
+precio = 10
+
+[[producto]]
+nombre = "Gaseosa de 1.5 litros"
+precio = 12
+alias = ["gaseosa"]
+
+[[puede]]
+accion = "crear_pedido"
+que = "registrar un pedido, para reparto o para recoger"
+
+[[puede]]
+accion = "updateOrder"
+que = "cambiar un pedido que todavía no salió: productos, dirección o nota"
+
+[[puede]]
+accion = "get_order"
+que = "ver en qué va un pedido"
+
+[[puede]]
+accion = "cancel_order"
+que = "anular un pedido que todavía no salió"
+
+[[puede]]
+accion = "chkYape"
+que = "comprobar si llegó un pago por Yape"

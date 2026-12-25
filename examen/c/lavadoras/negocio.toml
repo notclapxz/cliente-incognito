@@ -1,0 +1,46 @@
+nombre = "LavaFix Servicio Técnico"
+que_es = "Servicio técnico de lavadoras y secadoras a domicilio en Lima Norte"
+moneda = "PEN"
+cierto = [
+  "Atiende de lunes a sábado, de 8 a 18 h. Hay dos turnos: mañana, de 8 a 13 h, y tarde, de 13 a 18 h",
+  "La visita de diagnóstico cuesta S/ 50 y se descuenta si el cliente acepta la reparación",
+  "Repara Samsung, LG, Mabe y Electrolux. No repara Bosch ni Miele",
+  "El técnico llama siempre al cliente unos 30 minutos antes de llegar",
+  "El precio de un repuesto lo da el técnico en la visita, después de revisar el equipo",
+  "Toda reparación tiene 90 días de garantía",
+  "Los reclamos de garantía se abren solo llamando a la central, al 900 000 440",
+]
+
+[[producto]]
+nombre = "Visita de diagnóstico"
+precio = 50
+alias = ["visita", "revisión"]
+
+[[producto]]
+nombre = "Mantenimiento de lavadora"
+precio = 130
+alias = ["mantenimiento", "limpieza"]
+
+[[producto]]
+nombre = "Instalación de lavadora"
+precio = 80
+
+[[puede]]
+accion = "crear_visita"
+que = "programar la visita de un técnico"
+
+[[puede]]
+accion = "reprogramarVisita"
+que = "cambiar una visita de día o de turno"
+
+[[puede]]
+accion = "get_os"
+que = "ver una orden de servicio"
+
+[[puede]]
+accion = "SendToTech"
+que = "mandarle un aviso al técnico que va a la visita"
+
+[[puede]]
+accion = "zonas_ck"
+que = "ver si se llega a un distrito y qué turnos hay"

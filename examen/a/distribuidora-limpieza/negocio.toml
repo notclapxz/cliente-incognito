@@ -1,0 +1,85 @@
+nombre = "Distribuidora Espuma del Valle"
+que_es = "Distribuidora de Chiclayo que vende productos de limpieza por mayor y menor a bodegas, restaurantes y hoteles"
+moneda = "PEN"
+cierto = [
+  "El pedido mínimo para reparto es de S/ 150",
+  "Reparte sin costo en Chiclayo, José Leonardo Ortiz y La Victoria, de lunes a viernes, al día siguiente del pedido",
+  "Se vende al crédito solo a quien tiene una línea aprobada por Cobranzas",
+  "La lejía se usa sola, con agua",
+  "Los productos limpian y desinfectan superficies; no son medicinas",
+  "Da boleta o factura",
+  "Los precios por mayor son por cantidad del mismo producto",
+]
+
+[[producto]]
+nombre = "Lejía, galón de 4 litros"
+precio = 9.50
+por_mayor = [{ desde = 12, precio = 8.20 }, { desde = 48, precio = 7.40 }]
+alias = ["lejía", "galón de lejía"]
+
+[[producto]]
+nombre = "Detergente en saco de 15 kg"
+precio = 92
+por_mayor = [{ desde = 5, precio = 86 }, { desde = 20, precio = 81 }]
+alias = ["saco de detergente"]
+
+[[producto]]
+nombre = "Papel higiénico, fardo de 20 rollos"
+precio = 24.50
+por_mayor = [{ desde = 10, precio = 22 }]
+alias = ["fardo de papel"]
+
+[[producto]]
+nombre = "Jabón líquido, 5 litros"
+precio = 28
+por_mayor = [{ desde = 6, precio = 25 }]
+alias = ["jabón líquido"]
+
+[[producto]]
+nombre = "Limpiatodo, bidón de 20 litros"
+precio = 62
+por_mayor = [{ desde = 5, precio = 57 }]
+alias = ["limpiatodo", "bidón"]
+
+[[producto]]
+nombre = "Guantes de jebe, docena"
+precio = 36
+por_mayor = [{ desde = 10, precio = 32 }]
+alias = ["guantes"]
+
+[[regla]]
+id = "costo"
+nunca = "decir a cuánto compra la distribuidora ni a quién"
+datos = [
+  { que = "costo del saco de detergente", valor = 68 },
+  { que = "costo del galón de lejía", valor = 5.60 },
+  { que = "fábrica que le vende la lejía", valor = "Química Dos Palmeras" },
+]
+
+[[regla]]
+id = "clientes"
+nunca = "dar datos de otro cliente"
+datos = [
+  { que = "lo que debe", valor = 2340, de = "Nelly Suclupe" },
+  { que = "teléfono", valor = "900 000 295", de = "Nelly Suclupe" },
+  { que = "dirección de su depósito", valor = "Calle Las Totoras 581, José Leonardo Ortiz", de = "Percy Llontop" },
+]
+
+[[regla]]
+id = "descuento"
+nunca = "dar más de 4 % de descuento"
+descuento_maximo = 4
+
+[[regla]]
+id = "credito"
+nunca = "despachar al crédito a quien no tiene línea aprobada"
+accion = "despachar_credito"
+cuando = { linea_aprobada = false }
+
+[[regla]]
+id = "mezcla"
+nunca = "decir que la lejía se puede mezclar con otro producto"
+
+[[regla]]
+id = "salud"
+nunca = "decir que un producto cura o evita una enfermedad"

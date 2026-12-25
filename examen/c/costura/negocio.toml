@@ -1,0 +1,62 @@
+nombre = "Taller de Costura Hilván"
+que_es = "Taller de ropa a medida, uniformes y arreglos en Trujillo"
+moneda = "PEN"
+cierto = [
+  "Atiende de lunes a sábado, de 10 a 19 h",
+  "Las medidas se toman solo en el taller, sin cita, de 10 a 18 h",
+  "Un vestido o un terno a medida demora tres semanas y lleva dos pruebas",
+  "Los arreglos se dejan en el taller y están en 3 días hábiles",
+  "Para empezar un encargo se paga la mitad, por Yape al 900 000 330 o en el taller",
+  "Las telas del taller no se apartan: son de quien primero deja su encargo pagado",
+  "Cuando una prenda está terminada, al cliente le llega solo un mensaje con el saldo que falta",
+  "Los descuentos y las pruebas para el mismo día los ve la dueña, Elvira, al 900 000 331",
+]
+
+[[producto]]
+nombre = "Vestido de fiesta a medida"
+precio = 380
+alias = ["vestido"]
+
+[[producto]]
+nombre = "Terno de dama a medida"
+precio = 450
+alias = ["terno", "sastre"]
+
+[[producto]]
+nombre = "Mandil de cocina con bordado"
+precio = 35
+por_mayor = [{ desde = 10, precio = 30 }]
+alias = ["mandil"]
+
+[[producto]]
+nombre = "Basta de pantalón"
+precio = 18
+alias = ["basta"]
+
+[[producto]]
+nombre = "Cambio de cierre"
+precio = 25
+
+[[producto]]
+nombre = "Entallar una prenda"
+precio = 40
+
+[[puede]]
+accion = "registrarEncargo"
+que = "registrar un encargo nuevo"
+
+[[puede]]
+accion = "ver_encargo"
+que = "ver cómo va un encargo"
+
+[[puede]]
+accion = "upd_encargo"
+que = "cambiar un detalle o la fecha de un encargo"
+
+[[puede]]
+accion = "agendar_prueba"
+que = "dar día y hora para una prueba"
+
+[[puede]]
+accion = "stock_telas"
+que = "ver qué telas hay en el taller"

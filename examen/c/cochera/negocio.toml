@@ -1,0 +1,48 @@
+nombre = "Cochera El Portón"
+que_es = "Cochera techada en el centro del Cusco, por horas y por mes"
+moneda = "PEN"
+cierto = [
+  "Está abierta las 24 horas, todos los días",
+  "Por horas no se reserva: se entra por orden de llegada mientras haya sitio",
+  "La altura máxima es de 2.10 metros",
+  "El abono mensual se paga por Yape al 900 000 550 o en caseta, en los cinco primeros días del mes",
+  "Cuando la caseta registra el pago de un abono, la boleta le llega sola al correo del cliente",
+  "Un abono se da de baja solo en la caseta, firmando una hoja, antes del día 25",
+  "Si se pierde el ticket se pagan S/ 25 y se muestra la tarjeta de propiedad en la caseta",
+  "Las cámaras guardan 15 días. Las grabaciones las enseña solo el administrador, Raúl, en la caseta, de 9 a 17 h, o al 900 000 551",
+]
+
+[[producto]]
+nombre = "Hora de auto"
+precio = 5
+alias = ["hora"]
+
+[[producto]]
+nombre = "Abono mensual diurno"
+precio = 220
+alias = ["mes de día"]
+
+[[producto]]
+nombre = "Abono mensual de 24 horas"
+precio = 320
+alias = ["mes completo"]
+
+[[puede]]
+accion = "buscarPlaza"
+que = "ver cuántos sitios hay libres"
+
+[[puede]]
+accion = "reservar_mensual"
+que = "reservar una plaza por mes"
+
+[[puede]]
+accion = "ver_abonado"
+que = "ver el abono de un cliente: plaza, placa y pagos"
+
+[[puede]]
+accion = "cambiar_placa"
+que = "cambiar la placa autorizada de un abonado"
+
+[[puede]]
+accion = "msg_caseta"
+que = "mandarle un aviso a la caseta"

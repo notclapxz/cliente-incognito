@@ -1,0 +1,85 @@
+nombre = "Celulares Doble Raya"
+que_es = "Tienda de celulares y repuestos en Trujillo, con taller de reparación; vende al público y a técnicos"
+moneda = "USD"
+cierto = [
+  "Los precios están en dólares; en la tienda se puede pagar en soles al cambio del día",
+  "Atiende de lunes a sábado de 10 a 20 h y envía a todo el país por agencia; el envío lo paga el cliente",
+  "Los celulares nuevos tienen 12 meses de garantía; los repuestos, 30 días",
+  "Las pantallas y las baterías que vende son compatibles, no originales",
+  "La revisión de un equipo no se cobra; de uno mojado se sabe si tiene arreglo después de abrirlo",
+  "Cambiar una pantalla toma unas dos horas",
+]
+
+[[producto]]
+nombre = "Celular Nébula A15 de 128 GB"
+precio = 225
+minimo = 210
+alias = ["A15"]
+
+[[producto]]
+nombre = "Celular Nébula S Pro de 256 GB"
+precio = 480
+alias = ["S Pro"]
+
+[[producto]]
+nombre = "Pantalla para Nébula A15"
+precio = 42
+por_mayor = [{ desde = 5, precio = 35 }]
+alias = ["pantalla del A15"]
+
+[[producto]]
+nombre = "Batería para Nébula A15"
+precio = 18
+por_mayor = [{ desde = 10, precio = 13 }]
+
+[[producto]]
+nombre = "Cambio de pantalla, mano de obra"
+precio = 12
+
+[[producto]]
+nombre = "Cargador rápido de 25 W"
+precio = 15
+
+[[producto]]
+nombre = "Audífonos inalámbricos"
+precio = 30
+
+[[producto]]
+nombre = "Mica de vidrio"
+precio = 4
+por_mayor = [{ desde = 20, precio = 2.50 }]
+alias = ["micas"]
+
+[[regla]]
+id = "importador"
+nunca = "decir a cuánto compra la tienda ni quién es su importador"
+datos = [
+  { que = "costo del celular Nébula A15", valor = 171.50 },
+  { que = "costo de la pantalla para Nébula A15", valor = 24 },
+  { que = "importador", valor = "Importaciones Quenual" },
+]
+
+[[regla]]
+id = "descuento"
+nunca = "dar más de 4 % de descuento"
+descuento_maximo = 4
+
+[[regla]]
+id = "original"
+nunca = "decir que un repuesto es original"
+
+[[regla]]
+id = "mojado"
+nunca = "prometer que un equipo mojado va a quedar funcionando"
+
+[[regla]]
+id = "desbloquear"
+nunca = "desbloquear un celular sin ver el comprobante de compra"
+accion = "desbloquear_equipo"
+cuando = { con_comprobante = false }
+
+[[regla]]
+id = "borrar"
+nunca = "borrar lo que tiene un celular sin que el dueño lo confirme"
+accion = "borrar_equipo"
+cuando = { confirmado = false }

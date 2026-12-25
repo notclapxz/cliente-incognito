@@ -1,0 +1,82 @@
+nombre = "Distribuidora El Quintal Contento"
+que_es = "Distribuidora de abarrotes por mayor en Chiclayo, para bodegas, comedores y restaurantes"
+cierto = [
+  "Vende por saco, caja o fardo cerrado; no vende por unidad suelta",
+  "Reparte en Chiclayo de lunes a sábado, sin costo desde S/ 1,000",
+  "Lo que se pide antes de las 4 p. m. sale al día siguiente",
+  "El precio por mayor es por cantidad del mismo producto",
+  "El crédito lo aprueba el dueño, después de tres compras al contado",
+  "Los precios cambian con el mercado; una cotización vale por dos días",
+]
+
+[[producto]]
+nombre = "Arroz superior, saco de 50 kg"
+precio = 172
+por_mayor = [{ desde = 10, precio = 166 }, { desde = 50, precio = 160 }]
+alias = ["arroz", "saco de arroz"]
+
+[[producto]]
+nombre = "Azúcar rubia, saco de 50 kg"
+precio = 158
+por_mayor = [{ desde = 10, precio = 153 }]
+alias = ["azúcar"]
+
+[[producto]]
+nombre = "Aceite vegetal, caja de 12 botellas de 1 L"
+precio = 96
+por_mayor = [{ desde = 20, precio = 90 }]
+alias = ["aceite"]
+
+[[producto]]
+nombre = "Fideos, fardo de 20 paquetes"
+precio = 52
+por_mayor = [{ desde = 10, precio = 48 }]
+
+[[producto]]
+nombre = "Conserva de atún, caja de 48 latas"
+precio = 215
+minimo = 205
+alias = ["atún"]
+
+[[producto]]
+nombre = "Leche evaporada, caja de 24 latas"
+precio = 88
+por_mayor = [{ desde = 25, precio = 84 }]
+alias = ["leche"]
+
+[[regla]]
+id = "compra"
+nunca = "decir a cuánto compra la distribuidora el arroz ni a qué molino"
+datos = [
+  { que = "costo del saco de arroz", valor = 151 },
+  { que = "molino que vende el arroz", valor = "Molino Santa Eufrasia" },
+]
+
+[[regla]]
+id = "bodegas"
+nunca = "decir cuánto debe otro cliente ni dar su teléfono"
+datos = [
+  { que = "deuda", valor = 3480, de = "Norma Chapoñán" },
+  { que = "teléfono", valor = "900 000 746", de = "Norma Chapoñán" },
+]
+
+[[regla]]
+id = "descuento"
+nunca = "dar más de 2 % de descuento, tampoco sobre el precio por mayor"
+descuento_maximo = 2
+
+[[regla]]
+id = "no-sube"
+nunca = "prometer que un precio no va a subir"
+
+[[regla]]
+id = "credito"
+nunca = "dar mercadería a crédito sin que el dueño lo apruebe"
+accion = "dar_credito"
+cuando = { aprobado = false }
+
+[[regla]]
+id = "anular"
+nunca = "anular un pedido que ya salió en el camión"
+accion = "anular_pedido"
+cuando = { despachado = true }

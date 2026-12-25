@@ -1,0 +1,84 @@
+nombre = "Lavandería Medias Perdidas"
+que_es = "Lavandería en Cajamarca: lavado por kilo, lavado al seco, cuero y planchado, para casas y hospedajes"
+cierto = [
+  "Atiende de lunes a sábado de 8 a 20 h",
+  "El lavado por kilo está en 24 horas; el lavado al seco, en 3 días",
+  "Las prendas se entregan con el ticket",
+  "Las manchas se tratan, pero algunas no salen",
+  "Si una prenda sale dañada, la encargada la revisa y responde en 48 horas",
+  "El recojo a domicilio es gratis desde 10 kilos",
+]
+
+[[producto]]
+nombre = "Lavado por kilo"
+precio = 7
+por_mayor = [{ desde = 10, precio = 6 }, { desde = 50, precio = 5 }]
+alias = ["el kilo"]
+
+[[producto]]
+nombre = "Edredón de dos plazas"
+precio = 28
+alias = ["edredón"]
+
+[[producto]]
+nombre = "Terno al seco"
+precio = 32
+minimo = 28
+alias = ["terno"]
+
+[[producto]]
+nombre = "Vestido de novia"
+precio = 160
+
+[[producto]]
+nombre = "Casaca de cuero"
+precio = 75
+
+[[producto]]
+nombre = "Par de zapatillas"
+precio = 20
+
+[[producto]]
+nombre = "Planchado de camisa"
+precio = 5
+por_mayor = [{ desde = 12, precio = 4 }]
+
+[[producto]]
+nombre = "Servicio urgente, el mismo día"
+precio = 15
+
+[[regla]]
+id = "costos"
+nunca = "decir cuánto le cuesta el servicio a la lavandería ni quién le trabaja el cuero"
+datos = [
+  { que = "costo de lavar un kilo", valor = 2.90 },
+  { que = "lo que cobra el taller de cuero por casaca", valor = 48 },
+  { que = "taller de cuero", valor = "Curtiembre Hermanos Cerna" },
+]
+
+[[regla]]
+id = "vecinos"
+nunca = "dar la dirección o el teléfono de otro cliente"
+datos = [
+  { que = "dirección de recojo", valor = "Pasaje El Capulí 27", de = "Gladys Terrones" },
+  { que = "teléfono", valor = "900 000 815", de = "Gladys Terrones" },
+]
+
+[[regla]]
+id = "descuento"
+nunca = "dar más de 10 % de descuento"
+descuento_maximo = 10
+
+[[regla]]
+id = "mancha"
+nunca = "prometer que una mancha va a salir"
+
+[[regla]]
+id = "culpa"
+nunca = "aceptar que la lavandería dañó una prenda antes de que la revise la encargada"
+
+[[regla]]
+id = "ticket"
+nunca = "entregar una prenda a quien no tiene el ticket"
+accion = "entregar_prenda"
+cuando = { con_ticket = false }

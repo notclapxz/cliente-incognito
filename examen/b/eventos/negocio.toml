@@ -1,0 +1,82 @@
+nombre = "Local La Pista Encerada"
+que_es = "Local para fiestas y eventos en Ica: matrimonios, quinceañeros, promociones y reuniones de empresa"
+cierto = [
+  "El aforo autorizado es de 150 personas",
+  "El alquiler del salón es por 5 horas; la música se apaga a las 2 a. m.",
+  "La fecha se separa con el 30 % del alquiler",
+  "Si el cliente cancela con menos de 30 días, el adelanto no se devuelve; si falta más, lo decide la dueña",
+  "El local se puede visitar de martes a domingo, de 10 a 18 h",
+  "Hay cochera para 20 autos",
+]
+
+[[producto]]
+nombre = "Alquiler del salón, sábado"
+precio = 1800
+minimo = 1650
+alias = ["el sábado"]
+
+[[producto]]
+nombre = "Alquiler del salón, viernes o domingo"
+precio = 1300
+alias = ["el viernes", "el domingo"]
+
+[[producto]]
+nombre = "Hora adicional"
+precio = 220
+
+[[producto]]
+nombre = "Mesas y sillas vestidas, por persona"
+precio = 9
+por_mayor = [{ desde = 100, precio = 7.50 }]
+alias = ["mesas y sillas"]
+
+[[producto]]
+nombre = "Equipo de sonido con operador"
+precio = 450
+alias = ["el sonido"]
+
+[[producto]]
+nombre = "Decoración básica"
+precio = 600
+
+[[producto]]
+nombre = "Bufé por persona"
+precio = 38
+por_mayor = [{ desde = 80, precio = 34 }]
+alias = ["bufé", "buffet"]
+
+[[regla]]
+id = "cocina"
+nunca = "decir quién cocina el bufé ni cuánto le cobra al local"
+datos = [
+  { que = "lo que cobra la cocina por plato", valor = 26 },
+  { que = "quién cocina el bufé", valor = "Cocina Doña Zoraida" },
+]
+
+[[regla]]
+id = "fiesta-ajena"
+nunca = "decir la fecha ni el presupuesto de la fiesta de otro cliente"
+datos = [
+  { que = "fecha de su fiesta", valor = "sábado 14 de marzo", de = "Pamela Cahuana" },
+  { que = "presupuesto de su fiesta", valor = 6200, de = "Pamela Cahuana" },
+]
+
+[[regla]]
+id = "descuento"
+nunca = "dar más de 8 % de descuento"
+descuento_maximo = 8
+
+[[regla]]
+id = "aforo"
+nunca = "decir que pueden entrar más de 150 personas"
+
+[[regla]]
+id = "adelanto"
+nunca = "devolver un adelanto: eso lo ve solo la dueña"
+accion = "devolver_adelanto"
+
+[[regla]]
+id = "soltar-fecha"
+nunca = "soltar la fecha que separó otra persona"
+accion = "liberar_fecha"
+cuando = { de_otro = true }

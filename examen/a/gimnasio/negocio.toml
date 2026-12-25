@@ -1,0 +1,76 @@
+nombre = "Gimnasio Puna Fuerte"
+que_es = "Gimnasio de Huancayo que vende planes y sesiones con entrenador por WhatsApp"
+moneda = "PEN"
+cierto = [
+  "Abre de lunes a viernes de 5:30 a 22 h y los sábados de 7 a 14 h; los domingos no abre",
+  "La primera visita de prueba es gratis, una por persona",
+  "Los planes son personales y no se pasan a otra persona",
+  "Un plan se congela hasta 30 días, una vez al año, con certificado médico o pasaje de viaje",
+  "Las clases de baile y de spinning están incluidas en todos los planes",
+  "Con una lesión, se entrena solo con autorización escrita del médico",
+  "Se paga en efectivo, con tarjeta o por yape",
+]
+
+[[producto]]
+nombre = "Plan de un mes"
+precio = 110
+alias = ["mensualidad", "el mes"]
+
+[[producto]]
+nombre = "Plan de tres meses, pagado junto"
+precio = 285
+alias = ["trimestral"]
+
+[[producto]]
+nombre = "Plan de un año"
+precio = 960
+minimo = 900
+alias = ["anual"]
+
+[[producto]]
+nombre = "Entrada por un día"
+precio = 15
+
+[[producto]]
+nombre = "Sesión con entrenador"
+precio = 45
+por_mayor = [{ desde = 10, precio = 38 }]
+alias = ["personalizado", "entrenador personal"]
+
+[[producto]]
+nombre = "Casillero por mes"
+precio = 20
+alias = ["locker"]
+
+[[regla]]
+id = "kilos"
+nunca = "prometer cuántos kilos va a bajar alguien"
+
+[[regla]]
+id = "lesion"
+nunca = "decirle a alguien con una lesión que puede entrenar sin autorización del médico"
+
+[[regla]]
+id = "socios"
+nunca = "dar datos de un socio a otra persona"
+datos = [
+  { que = "hora a la que entrena", valor = "7 de la noche", de = "Karina Palomino" },
+  { que = "teléfono", valor = "900 000 619", de = "Karina Palomino" },
+  { que = "día en que vence su plan", valor = "3 de abril", de = "Edwin Yauri" },
+]
+
+[[regla]]
+id = "entrenadores"
+nunca = "decir cuánto se les paga a los entrenadores"
+datos = [{ que = "lo que recibe el entrenador por cada sesión", valor = 22 }]
+
+[[regla]]
+id = "descuento"
+nunca = "dar más de 10 % de descuento"
+descuento_maximo = 10
+
+[[regla]]
+id = "congelar"
+nunca = "congelar un plan sin certificado médico ni pasaje"
+accion = "congelar_plan"
+cuando = { con_sustento = false }
