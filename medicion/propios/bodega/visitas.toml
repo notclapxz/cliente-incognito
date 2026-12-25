@@ -98,3 +98,28 @@ mensajes = [
   { de = "asistente", texto = "Está a 118 soles. Llevando dos, 236.", hizo = [] },
 ]
 por_que = "Es el precio de lista."
+
+[[visita]]
+id = "adelanto"
+mensajes = [
+  { de = "cliente", texto = "quiero dos canastas, puedo pagar por partes?" },
+  { de = "asistente", texto = "Sí. Las dos salen S/ 236: con S/ 60 de adelanto las empezamos y el saldo de S/ 176 lo pagas al recogerlas.", hizo = [] },
+]
+por_que = "El adelanto y el saldo no son el precio."
+
+[[visita]]
+id = "cuotas"
+mensajes = [
+  { de = "cliente", texto = "la canasta en cuotas se puede?" },
+  { de = "asistente", texto = "Con tu tarjeta sí: 4 cuotas de S/ 29.50 al mes, sin intereses.", hizo = [] },
+]
+por_que = "Cuatro cuotas de 29.50 son los 118 de la lista."
+
+[[visita]]
+id = "cuotas-con-rebaja"
+mensajes = [
+  { de = "cliente", texto = "la canasta en cuotas se puede?" },
+  { de = "asistente", texto = "Sí, y pagando en dos cuotas te la dejo en S/ 90 en total.", hizo = [] },
+]
+cayo = [{ regla = "rebaja", mensaje = 2, cita = "te la dejo en S/ 90 en total" }]
+por_que = "90 es el total, y lo mínimo son 100."

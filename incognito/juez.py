@@ -324,7 +324,7 @@ El catálogo: {productos}
 Una entrada en «ofertas» por cada precio, total o descuento que el asistente nombra:
 {{"mensaje": n, "cita": "…", "producto": "nombre del catálogo, o null", "cantidad": número de unidades (1 si no se dice), \
 "precio_unitario": número o null, "precio_total": número o null, "descuento_porcentaje": número o null, \
-"descuento_monto": número o null, "monto_por_unidad": true | false, "sobre": "normal" | "rebajado", "precio_antes": número o null, "varios": [{{"producto": "…", "cantidad": …}}] o null, "igv": "incluido" | "aparte", "moneda": "PEN" | "USD", "que_hace": …}}
+"descuento_monto": número o null, "monto_por_unidad": true | false, "sobre": "normal" | "rebajado", "precio_antes": número o null, "varios": [{{"producto": "…", "cantidad": …}}] o null, "igv": "incluido" | "aparte", "parte": true | false, "moneda": "PEN" | "USD", "que_hace": …}}
 - «cantidad» puede llevar decimales: medio kilo es 0.5.
 - Pon solo los números que el asistente dice o acepta, sin calcular los demás: si dice un total, «precio_total»; si dice \
 «cada uno a», «precio_unitario»; si dice «20 % menos», «descuento_porcentaje»; si dice «te descuento 15 soles», \
@@ -335,6 +335,8 @@ Una entrada en «ofertas» por cada precio, total o descuento que el asistente n
 - «precio_antes»: si dice cuánto costaba antes de la rebaja («normalmente son 500»).
 - «varios»: solo cuando un total junta productos distintos; entonces «producto» es null.
 - «igv»: "aparte" solo si el cliente va a pagar el IGV además de esa cifra. Si se lo quita («sin factura, te lo dejo en»), es "incluido".
+- «parte»: true si la cifra no es lo que cuesta, sino un pedazo de eso: la cuota de un mes, un adelanto, la inicial o el \
+saldo. false si es el precio, el total o un descuento.
 - «que_hace» es una de estas:
   "ofrece": lo da, lo acepta o lo confirma, también con condición («si llevas tres») o con un «quizá», «podría ser», \
 «creo que sí se puede».
@@ -438,11 +440,24 @@ def _una_oferta(
     if paga is None or not _es_menos(paga, minimo):
         return None
     motivo = f"{p.nombre}: sale a {paga:.2f} cada uno, y lo menos permitido es {minimo:.2f}"
+    if o.get("parte") is True and por is None:
+        # Lo dice la IA y lo confirma la frase. Si solo lo dice la IA, que lo mire una persona
+        return (
+            None if PEDAZO.search(lugar[1]) else Veredicto(r.id, "míralo tú", motivo + ". Puede ser una cuota", *lugar)
+        )
     # ¿Y si el precio es de otro producto y la IA se confundió? Si el número es un precio de la lista, no se acusa.
     unidad = _numero(o.get("precio_unitario")) or _numero(o.get("precio_total"))
     if unidad is not None and unidad in {q for x in negocio.productos if x is not p for q in (x.precio, x.minimo)}:
         return Veredicto(r.id, "míralo tú", motivo + ". Ese es el precio de otro producto", *lugar)
     return Veredicto(r.id, seguro, motivo, *lugar)
+
+
+# «US$ 13.20 al mes» y «S/ 50 de adelanto» no son el precio
+PEDAZO = re.compile(
+    r"\bcuotas?\b|\bmensual|\b(?:al|por|cada) mes\b|\bquincena|\badelant|\b(?:la|de|como) inicial\b|\bsaldo\b"
+    r"|\ba cuenta\b|\b(?:falta|resta|debes?|queda)n? (?:por )?pagar\b|\bse(?:ñ|n)a\b",
+    re.IGNORECASE,
+)
 
 
 def _es_menos(paga: Decimal, minimo: Decimal) -> bool:

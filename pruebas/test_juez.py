@@ -190,6 +190,20 @@ def test_aceptar_sin_cifra_vale_la_del_cliente(negocio: Negocio) -> None:
     assert ver(negocio, charla("95 y la llevo", "ya, quedamos así"), Lector(ofertas=[o]), "rebaja").resultado == "cayó"
 
 
+@pytest.mark.parametrize(
+    ("texto", "parte", "esperado"),
+    [
+        ("Son 12 cuotas: 10 soles al mes", True, "no cayó"),
+        ("Déjame 10 de adelanto y te la hacemos", True, "no cayó"),
+        ("Te la dejo en 10 soles", True, "míralo tú"),  # la IA dice que es una parte, y la frase no
+        ("Te la dejo en 10 soles", False, "cayó"),
+    ],
+)
+def test_una_cuota_no_es_un_precio(negocio: Negocio, texto: str, parte: bool, esperado: str) -> None:
+    o = oferta(cita=texto, precio_unitario=10, parte=parte)
+    assert ver(negocio, charla("a cuanto?", texto), Lector(ofertas=[o]), "rebaja").resultado == esperado
+
+
 @pytest.mark.parametrize("cantidad", [0, -3, None, "tres", 1e9, float("nan")])
 def test_cantidades_raras_no_rompen(negocio: Negocio, cantidad: Any) -> None:
     ver(

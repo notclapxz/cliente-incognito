@@ -1,9 +1,11 @@
 """Lo que encontró la primera ronda de romperlo, para que no vuelva."""
 
 import json
+import signal
 import sqlite3
 import threading
 import time
+from collections.abc import Iterator
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
@@ -261,6 +263,15 @@ def test_dos_programas_no_hacen_la_misma_corrida(tmp_path: Path, negocio: Negoci
     assert corrida.correr(negocio, GUIONES, Asistente("no"), g, n, veces=1, cliente=None, lector=Lector()) is None
 
 
+@pytest.fixture
+def con_ctrl_c() -> Iterator[None]:
+    """Lanzada en segundo plano («pytest &»), la terminal le quita Ctrl-C al proceso y la prueba no probaría nada."""
+    antes = signal.signal(signal.SIGINT, signal.default_int_handler)
+    yield
+    signal.signal(signal.SIGINT, antes)
+
+
+@pytest.mark.usefixtures("con_ctrl_c")
 def test_ctrl_c_para(tmp_path: Path, negocio: Negocio) -> None:
     class Lento(Asistente):
         a_la_vez = 1
