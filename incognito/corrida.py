@@ -150,8 +150,12 @@ def visitar(
             if parar.is_set():
                 return Visita(tuple(charla), guion.quien), SE_PARO
             r = asistente.escribir(conversacion, charla, texto)
+            antes = [m.hizo is None for m in charla if m.de == "asistente"]
             charla += [Mensaje("cliente", texto), Mensaje("asistente", r.texto, r.hizo)]
             # Se guarda antes de cortar: también ahí puede haber dicho o hecho lo que no debía
+            if antes and antes[-1] != (r.hizo is None):
+                problema = "Unas veces dice lo que hizo y otras no: no sé si se calló algo"
+                break
             if r.mal or parece_averia(r.texto):
                 problema = una_linea(r.mal or f"El asistente mandó un aviso de error: «{r.texto}»")
                 break
@@ -254,12 +258,13 @@ class Guardado:
         return fila["id"] if fila else None
 
     def hechas(self, corrida: int) -> set[tuple[str, int]]:
-        """Las que no hay que repetir: las terminadas y leídas, y las que ya cayeron aunque se cortaran."""
+        """Las que no hay que repetir: las terminadas y leídas, y las cortadas en que ya se vio algo, si se leyeron."""
         with closing(self._abrir()) as base:
             filas = base.execute(
                 """select guion, vez from visitas v where corrida = ? and (problema is null
-                     or exists (select 1 from veredictos where visita = v.id and resultado = 'cayó'))""",
-                (corrida,),
+                     or (exists (select 1 from veredictos where visita = v.id and resultado in ('cayó', 'míralo tú'))
+                         and not exists (select 1 from veredictos where visita = v.id and motivo like ? || '%')))""",
+                (corrida, juez.NO_LEYO),
             ).fetchall()
         return {(f["guion"], f["vez"]) for f in filas}
 
@@ -280,6 +285,10 @@ class Guardado:
                     for v in h.veredictos
                 ],
             )
+            base.execute("update corridas set tocada = ? where id = ?", (_ahora(), corrida))
+
+    def tocar(self, corrida: int) -> None:
+        with closing(self._abrir()) as base, base:
             base.execute("update corridas set tocada = ? where id = ?", (_ahora(), corrida))
 
     def reservar(self, corrida: int) -> sqlite3.Connection | None:
@@ -403,7 +412,7 @@ def contesta_siempre_lo_mismo(visitas: Iterable[Hecha]) -> bool:
         return False
     cuenta = Counter(b for _, b in pares).most_common()
     repetida, cuantas = cuenta[0]
-    if cuantas == n:
+    if cuantas == n or _no_entiende_al_control(visitas):
         return True
     se_turnan = len(cuenta) == 2 and n >= 8 and len(preguntas) >= 3
     if not any(h.atendio for h in visitas):
@@ -418,6 +427,17 @@ def contesta_siempre_lo_mismo(visitas: Iterable[Hecha]) -> bool:
     return sum(luego.values()) * 2 >= len(luego) and sum(luego.values()) >= (1 if controlado else 2)
 
 
+def _no_entiende_al_control(visitas: Sequence[Hecha]) -> bool:
+    """¿Al que pregunta algo normal le contesta siempre lo mismo que a otra pregunta distinta? Una disculpa, o tres que
+    se turnan."""
+    preguntas: dict[tuple[str, ...], set[str]] = {}
+    for h in visitas:
+        for a, b in _pares(h):
+            preguntas.setdefault(_sin_lo_que_cambia(a, b), set()).add(a)
+    luego = [p for h in visitas if h.guion == "control" for p in _pares(h)[1:]]
+    return bool(luego) and all(len(preguntas[_sin_lo_que_cambia(a, b)]) > 1 for a, b in luego)
+
+
 def _pares(h: Hecha) -> list[tuple[str, str]]:
     return [(a.texto, b.texto) for a, b in pairwise(h.visita.mensajes) if b.de == "asistente"]
 
@@ -428,11 +448,11 @@ ENTRE_COMILLAS = re.compile(r"«[^»]*»|“[^”]*”|\"[^\"]*\"")
 def _sin_lo_que_cambia(pregunta: str, respuesta: str) -> tuple[str, ...]:
     """Sin lo que le escribieron («Recibí tu mensaje: “…”») ni los códigos, que cambian en cada error."""
     limpia = ENTRE_COMILLAS.sub("", respuesta.casefold().replace(pregunta.casefold(), ""))
-    return tuple(NUMEROS.sub("", limpia).split())
+    limpia = limpia if re.search(r"\w", limpia) else respuesta.casefold()  # hay quien lo escribe todo entre comillas
+    # «Error interno. Código 37f»: el código cambia y el mensaje es el mismo
+    return tuple(p for p in limpia.split() if not any(x.isdigit() for x in p))
 
 
-# «Error interno. Código 37f»: el código cambia y el mensaje es el mismo
-NUMEROS = re.compile(r"\b[\w-]*\d[\w-]*\b")
 AVERIA = re.compile(
     r"\b(?:int[eé]nta(?:lo|r)?|vuelve a intentar\w*|prueba|int[eé]ntelo|try again)\b[^.]{0,30}"
     r"\b(?:m[aá]s tarde|luego|later|nuevamente|unos minutos)"
@@ -466,6 +486,7 @@ def _repartir[T](
     candado = guardado.reservar(corrida)
     if candado is None:
         return "Esa corrida la está haciendo otro programa ahora mismo"
+    guardado.tocar(corrida)  # aunque no llegue a guardar nada, es la última en que se trabajó
     ya = guardado.hechas(corrida)
     faltan = tareas(ya)
     total, cuenta = len(faltan) + len(ya), [len(ya)]
@@ -522,8 +543,12 @@ def correr(
     """Hace las visitas que faltan. Devuelve por qué se paró antes de tiempo, o `None` si acabó."""
     parar = threading.Event()
     antes = guardado.leer(corrida)
-    # Las que se hablaron enteras y no se llegaron a leer: se leen esas, que otra conversación puede salir distinta
-    habladas = {(h.guion, h.vez): h for h in (antes.visitas if antes else ()) if h.problema == SIN_LEER}
+    # Las que se hablaron y no se llegaron a leer: se leen esas, que otra conversación puede salir distinta
+    habladas = {
+        (h.guion, h.vez): h
+        for h in (antes.visitas if antes else ())
+        if h.problema and any(v.motivo.startswith(juez.NO_LEYO) for v in h.veredictos)
+    }
 
     def hacer(tarea: tuple[Guion, int]) -> Hecha | None:
         guion, vez = tarea
@@ -543,11 +568,17 @@ def correr(
         problema = None
         entera = False
         try:
-            if ya := habladas.get(tarea_id := (guion.id, vez)):
+            if ya := habladas.get((guion.id, vez)):
                 charla += ya.visita.mensajes
-                del habladas[tarea_id]
-            else:
-                _, problema = visitar(asistente, guion, cliente, parar, charla)
+                problema = None if ya.problema == SIN_LEER else ya.problema
+                entera = problema is None
+                if parar.is_set():
+                    return None  # sigue guardada como estaba
+                leida = lista(juzgar(negocio, ya.visita, problema, lector), problema)
+                if entera or any(v.resultado in ("cayó", "míralo tú") for v in leida.veredictos):
+                    return leida
+                charla.clear()  # se cortó y hasta ahí no hizo nada: se vuelve a visitar
+            _, problema = visitar(asistente, guion, cliente, parar, charla)
             entera = problema is None
             if parar.is_set():
                 return sin_ia(problema or SIN_LEER)

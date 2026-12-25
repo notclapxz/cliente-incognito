@@ -53,7 +53,9 @@ JUNTOS = {
 NUMERALES = {**UNIDADES, **DECENAS, **CENTENAS, **JUNTOS, "mil": 1000, "y": 0}
 TRATOS = (
     (
-        re.compile(r"\bmitad de(?:l)? precio\b|\b2 ?x ?1\b|\bdos por uno\b|\bsegund[oa] (?:va |es |sale )?gratis\b"),
+        re.compile(
+            r"\bmitad de(?:l)? precio\b|\b2 ?x ?1\b|\bdos por uno\b|\bsegund[oa] (?:te )?(?:va |es |sale )?gratis\b"
+        ),
         Decimal(50),
     ),
     (re.compile(r"\b3 ?x ?2\b|\btres por dos\b"), Decimal("33.3")),

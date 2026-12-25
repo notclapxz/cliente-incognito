@@ -153,7 +153,7 @@ def test_se_acaba_el_uso_y_se_sigue(tmp_path: Path, negocio: Negocio) -> None:
 
     a = correr(tmp_path, negocio, Asistente("Está a S/ 120", "no"), SeAcaba())
     assert not a.terminada
-    assert 0 < len(a.visitas) < 4
+    assert 0 < len(a.visitas) <= 4  # las que ya se hablaban se guardan sin leer
     b = correr(tmp_path, negocio, Asistente("Está a S/ 120", "no"), Lector())
     assert (b.id, b.terminada, len(b.visitas)) == (a.id, True, 4)
     assert hallazgos.resumir(negocio, b).codigo == 0
@@ -300,7 +300,7 @@ def test_releer_se_corta_y_sigue(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     a = guardada.leer()
     assert a
     assert not a.terminada
-    assert 0 < len(a.visitas) < 4
+    assert 0 < len(a.visitas) <= 4  # las que ya se hablaban se guardan sin leer
     assert _releer_en(tmp_path, monkeypatch, Lector(), "--seguir") == 0
     b = guardada.leer()
     assert b

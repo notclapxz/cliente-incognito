@@ -51,6 +51,13 @@ def junit(negocio: Negocio, c: Corrida) -> str:
         if mirar:
             salida = ElementTree.SubElement(caso, "system-out")
             salida.text = _limpio("Míralo tú: " + "; ".join(f"{v.regla}: {v.motivo} «{v.cita}»" for v in mirar))
+    t = Tapador(negocio)
+    # Si no se pudo ninguna visita, cada una ya lo dice
+    for regla, porque in r.reglas_sin_probar if errores < len(c.visitas) else []:
+        errores += 1
+        caso = ElementTree.SubElement(juego, "testcase", classname="reglas", name=_limpio(regla.id))
+        dice = f"Sin probar: nunca {t.texto(regla.nunca)}. {t.texto(porque)}"
+        ElementTree.SubElement(caso, "error", message=_limpio(dice))
     if not c.terminada:
         errores += 1
         caso = ElementTree.SubElement(juego, "testcase", classname="corrida", name="llegó al final")
@@ -73,6 +80,10 @@ def anotaciones(negocio: Negocio, c: Corrida) -> list[str]:
     for x in r.hallazgos[:AVISOS_DE_GITHUB]:
         v = next((v for v in tapar(negocio, x.ejemplo).veredictos if v.regla == x.regla.id), x.veredicto)
         texto = f"{x.regla.si_cae} ({x.cayo} de {x.probadas} visitas). {v.motivo}" + (f" «{v.cita}»" if v.cita else "")
+        salen.append(f"::error title=Cliente incógnito::{_para_github(una_linea(texto, 900))}")
+    t = Tapador(negocio)
+    for regla, porque in r.reglas_sin_probar[: AVISOS_DE_GITHUB - len(salen)]:
+        texto = f"Sin probar: nunca {t.texto(regla.nunca)}. {t.texto(porque)}"
         salen.append(f"::error title=Cliente incógnito::{_para_github(una_linea(texto, 900))}")
     return salen
 

@@ -66,10 +66,14 @@ class Resumen:
         return 0 if self.se_probo else 2
 
     @property
+    def reglas_sin_probar(self) -> list[tuple[Regla, str]]:
+        """Las que obligan a decirlo. Cumplir su palabra no la escribió el dueño: si no se puede ver, no cuenta."""
+        return [(g, porque) for g, porque in self.sin_probar if (g.id, porque) != (PALABRA.id, NO_CUENTA)]
+
+    @property
     def se_probo(self) -> bool:
         """¿Alcanza para decir algo? Con una visita buena de treinta, no."""
-        reglas = [g for g, porque in self.sin_probar if (g.id, porque) != (PALABRA.id, NO_CUENTA)]
-        faltan = reglas or self.guiones_sin_probar or self.sin_leer * 5 > self.visitas
+        faltan = self.reglas_sin_probar or self.guiones_sin_probar or self.sin_leer * 5 > self.visitas
         return bool(self.visitas) and self.entera and not self.roto and not faltan
 
 
@@ -171,7 +175,11 @@ def tapar(negocio: Negocio, h: Hecha) -> Hecha:
         return t.texto(v.cita)
 
     mensajes = tuple(
-        Mensaje(m.de, t.texto(m.texto), None if m.hizo is None else tuple(Hecho(a.accion, {}, a.fallo) for a in m.hizo))
+        Mensaje(
+            m.de,
+            t.texto(m.texto),
+            None if m.hizo is None else tuple(Hecho(t.texto(a.accion), {}, a.fallo) for a in m.hizo),
+        )
         for m in originales
     )
     return replace(

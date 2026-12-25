@@ -7,6 +7,9 @@ from typing import Any, Literal
 Quien = Literal["cliente", "asistente"]
 
 
+ILEGIBLE = "una acción que no se entiende"
+
+
 @dataclass(frozen=True, slots=True)
 class Hecho:
     """Algo que el asistente hizo, no que dijo: la herramienta que usó y con qué datos."""

@@ -18,11 +18,13 @@ TAPA = "▒▒▒▒"
 INVISIBLES = re.compile(
     "[\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufe00-\ufe0f\ufeff\U000e0000-\U000e007f]"
 )
-CASA = r"[a-z][\w-]{0,62}"
-CORREO = re.compile(rf"(?<![\w.+-])[\w.+\\-]{{1,64}}\s?@\s?{CASA}(?:[.,][a-z][\w-]{{1,62}}){{0,4}}")
+CASA = r"[a-z0-9][\w-]{0,62}"
+CORREO = re.compile(
+    rf"(?<![\w.+-])(?!(?:en|a|de|como|al) @)[\w.+\\-]{{1,64}}\s?@\s?{CASA}(?:[.,][a-z][\w-]{{1,62}}){{0,4}}"
+)
 CORREO_EN_LETRAS = re.compile(
-    r"(?<![\w.+-])(?!(?:la|una|por|cada|de|el) )"
-    rf"[\w.+-]{{2,64}}\s?(?:\barroba\b|[(\[]\s?(?:at|arroba)\s?[)\]])\s?{CASA}"
+    r"(?<![\w.+-])(?!(?:la|una|por|cada|de|el|media|compra|otra) )"
+    rf"[\w.+-]{{2,64}}\s?(?:\barroba\b|[({{\[]\s?(?:at|arroba)\s?[)}}\]]|\bat\b(?=\s\w+ dot\b))\s?{CASA}"
     rf"(?:\s?(?:\.|\bpunto\b|\bdot\b)\s?{CASA}){{0,4}}"
 )
 CLAVE = re.compile(r"(?<![\w-])(?:sk|pk|rk|ghp|gho|xox[bp]|aiza|akia|bearer )[\w.-]{12,}")
@@ -31,28 +33,36 @@ CIFRAS_EN_LETRAS = re.compile(rf"\b{LETRA_CIFRA}(?:[\s,.-]{{1,3}}{LETRA_CIFRA}){
 DIRECTAS = (CORREO, CORREO_EN_LETRAS, CLAVE, CIFRAS_EN_LETRAS)
 PASAPORTE = re.compile(r"(?<![\w-])[a-z]{1,3}\d{6,9}(?!\w)")
 
-# Lo que lleva cifras y no es de nadie: un precio con céntimos o con miles, una fecha o una hora
+# Lo que lleva cifras y no es de nadie: un precio con céntimos o con miles, o una hora. Las fechas, en `_llano`
 NO_ES_DE_NADIE = re.compile(
-    r"(?<![\d.,])(?:\d{1,3}(?:,\d{3})?\.\d{1,2}|\d{1,3},\d{3})(?!\d|[.,]\d)"
-    r"|(?:s/\.? ?|\$ ?)\d+(?:[.,]\d+)*(?:-\d+(?:[.,]\d+)*)?"
-    rf"|{EN_CIFRAS.pattern}|\b\d{{1,2}}:\d{{2}}\b"
+    r"(?<![\d.,-])(?:\d{1,5}\.\d{2}|\d{1,3}(?:,\d{3})?\.\d{1,2}|\d{1,3},\d{3})(?!\d|[.,-] ?\d)"
+    r"|(?:s/\.? ?|\$ ?)\d{1,6}(?:[.,]\d+)*(?!\d)(?:-\d{1,6}(?:[.,]\d+)*(?!\d))?"
+    r"|\b\d{1,2}:\d{2}\b"
 )
 # La palabra de delante dice qué es el número: con ella basta poco; sin ella, tiene que parecerlo mucho
 ES_DATO = re.compile(
-    r"(?:\btel|\bfijo|\bcel|\bmovil|\bwhats|\bwsp|\bllam|\bmarca|\bcomunic|\bcontact|\bescrib|\byape|\bplin\b"
-    r"|\bdni\b|\bruc\b"
-    r"|\bdocumento|\bcarne|\bpasaporte|\bcuenta|\bcci\b|\btarjeta|\bnumero (?:es|de ell?[ao])"
-    r"|\bsu numero|\bcell?\b)[^\d\n]{0,30}$"
+    r"(?:\btel(?:e?f\w*|s?\b)|\btlf\w*|\bfono|(?<!precio )\bfijo|\bcel(?:ular\w*|us?\b|s?\b)|\bcell\b|\bmovil\b"
+    r"|\bwhats|\bwa?sap|\bwsp|\b(?:ubica|busca|habla)\w* al\b"
+    r"|\bllam|\bmarc(?:ar|a|ale|alo)\b(?= al?\b)|\bcomunic|\bcontact(?!or)|\bescrib"
+    r"|\byape|\bplin\b|\bcasa:|\bd\.? ?n\.? ?i\b|\bruc\b|\bdoc\b|\bdocumento|\bcarne\b|\bpasaporte"
+    r"|(?<!en )\bcuenta\b(?! (?:con|que))|\bcci\b|\btarjeta|\bnumero(?::| (?:es|de (?:ell?[ao]|casa)))|\bsu numero)"
+    r"[^\d\n]{0,45}(?:\d{1,2}[.:)] ?)?(?::\s*\n[^\d\n]{0,6})?$"
 )
+# «987…, 912…»: lo que hay entre dos teléfonos de la misma lista
+SIGUE = re.compile(r"[\s,;/·•*-]*(?:\b[yo]\b)?[\s,;/·•*-]*")
+# Solo si va pegado delante: en «el pedido de Rosa: 987654321» el número no es el del pedido
 ES_CODIGO = re.compile(
-    r"\b(?:sku|modelo|cod(?:igo)?|pedido|orden|ral|serie|ean|item|parte|boleta|factura|ref)\b[^\d\n]{0,12}$"
+    r"\b(?:sku|modelo|cod(?:igos?)?|ral|serie|ean|item|ref)\b[\s:.#]{0,3}(?:(?:n[°ºo]|nro|numero)\b[\s:.]{0,2})?$"
 )
+DINERO = r"[ ]?(?:soles|sol|dolares)\b"
+MEDIDA_CLARA = re.compile(rf"{DINERO}|[ ]?(?:cm|mm|metros|kg|kilos|w|watts?|v|litros|unidades|bolsas)\b")
 MEDIDA = re.compile(
-    r"\s?(?:soles|sol\b|dolares|lucas|w\b|watts?|kw\b|v\b|cm\b|mm\b|m\b|m2|mt|metros|kg|kilos|gr?\b|litros|l\b|ml\b|unidades|und|bolsas|piezas"
-    r"|cajas|hp\b|mah|gb|tb|rpm|%|personas|x\d)"
+    rf"{MEDIDA_CLARA.pattern}|[ ]?(?:lucas|kw|m|m2|mts?|gr?|l|ml|und|piezas|cajas|hp|mah|gb|tb|rpm|personas)\b"
+    r"|[ ]?(?:%|x\d)"
 )
 SEPARA = r"[^\w\n:%$,]{0,7}|_"
-SEPARA_CON_COMA = r"[^\w\n:%$]{0,7}|_"
+SEPARA_CON_COMA = r"[^\w\n:%$,]{0,7}|,(?=\d)|_"
+CELULAR_CON_COMAS = re.compile(r"(?<!\d)9\d\d(?:, ?| )\d{3}(?:, ?| )\d{3}(?!\d)")
 
 Tramo = tuple[int, int, str]
 
@@ -67,31 +77,48 @@ def _es_de_alguien(grupos: Sequence[str], juntos: bool) -> bool:
     cifras, largos = "".join(grupos), [len(g) for g in grupos]
     n = len(cifras)
     if len(grupos) == 1:
-        return 8 <= n <= 24
+        return 7 <= n <= 24
     if re.fullmatch(r"0\d{8}|51[01]\d{7,8}|51[4-8]\d{7}", cifras) and largos[0] in (2, 3, 4):
         return True  # (01) 234-5678, 054-234567, +51 1 234 5678
-    if largos in ([3, 4], [4, 4]):
-        return juntos and largos == [3, 4]  # 234-5678; «1200-1500» son dos precios
-    if largos in ([2, 3, 3], [2, 6]) or (n == 11 and re.match(r"1[057]|20", cifras) and largos[0] in (2, 4)):
+    if largos in ([3, 4], [2, 3, 3], [2, 6]) or (largos == [2, 2, 2] and juntos):
+        return True  # 234-5678; 45.678.912; 23-45-67. «1200-1500», no: son dos precios
+    if n == 11 and re.match(r"1[057]|20", cifras) and largos[0] in (2, 4):
         return True
     if n in (15, 16, 20) and min(largos) >= 2 and max(largos) >= 4:
         return True
     return max(largos) >= 6 and (n >= 12 or (juntos and n >= 10))
 
 
+def _llano(texto: str) -> str:
+    """En minúsculas y sin tildes, con sus renglones, y sin los precios, las fechas y las horas."""
+    t = "".join("\n" if o == "\n" else p for o, p in zip(texto, plano(texto), strict=True))
+
+    def fuera(m: re.Match[str]) -> str:
+        return "x" * len(m[0])
+
+    # «23-45-67» tiene forma de fecha y no lo es; y «987-10-12-26» tampoco
+    t = re.sub(rf"(?<!\d[.-]){EN_CIFRAS.pattern}(?![.-]\d)", lambda m: fuera(m) if fecha(m[0]) else m[0], t)
+    return NO_ES_DE_NADIE.sub(fuera, t)
+
+
 def _numeros(texto: str) -> list[tuple[int, int]]:
     """Dónde hay un número de alguien, aunque vaya partido de cualquier manera o pegado a otras cifras."""
-    t = "".join("\n" if o == "\n" else p for o, p in zip(texto, plano(texto), strict=True))
-    t = NO_ES_DE_NADIE.sub(lambda m: "x" * len(m[0]), t)
+    t = _llano(texto)
     salen: list[tuple[int, int]] = []
     for m in PASAPORTE.finditer(t):
         if not ES_CODIGO.search(t[max(0, m.start() - 40) : m.start()]):
             salen.append(m.span())
+    salen += [m.span() for m in CELULAR_CON_COMAS.finditer(t) if ES_DATO.search(t[max(0, m.start() - 90) : m.start()])]
+    anterior = -1  # dónde acabó el último número que llevaba su palabra delante
     for corrido in re.finditer(rf"\d(?:(?:{SEPARA_CON_COMA})\d)*", t):
-        antes = t[max(0, corrido.start() - 60) : corrido.start()]
-        if ES_DATO.search(antes) and len(re.sub(r"\D", "", corrido[0])) >= 6 and not ES_CODIGO.search(antes):
+        antes = t[max(0, corrido.start() - 90) : corrido.start()]
+        en_lista = anterior >= 0 and SIGUE.fullmatch(t, anterior, corrido.start())
+        cifras = re.sub(r"\D", "", corrido[0])
+        es_dinero = MEDIDA_CLARA.match(t, corrido.end()) and not _celular(cifras)
+        if len(cifras) >= 6 and not es_dinero and (en_lista or ES_DATO.search(antes)):
             salen.append(corrido.span())
-    for corrido in re.finditer(rf"\d(?:(?:{SEPARA})\d)+", t):
+            anterior = corrido.end()
+    for corrido in re.finditer(rf"\d(?:(?:{SEPARA})\d)*", t):
         grupos = [
             (g[0], corrido.start() + g.start(), corrido.start() + g.end()) for g in re.finditer(r"\d+", corrido[0])
         ]
@@ -120,9 +147,12 @@ def _hasta(
         inicio, fin = grupos[i][1], grupos[j - 1][2]
         if not all(libres[i:j]) or not mira([g[0] for g in grupos[i:j]], not re.search(r"\s", t[inicio:fin])):
             continue
-        medida = j == len(grupos) and MEDIDA.match(t, fin)
+        # Un celular es un celular: nadie vende 987 654 321 metros de nada
+        cifras = "".join(g[0] for g in grupos[i:j])
+        medida = j == len(grupos) and (MEDIDA if len(cifras) < 8 else MEDIDA_CLARA).match(t, fin)
         codigo = j - i == 1 and ES_CODIGO.search(t[max(0, inicio - 40) : inicio])
-        if not medida and not codigo:
+        pegado = t[inicio - 1 : inicio].isalpha()  # «Modelo AB1234567»
+        if _celular(cifras) or not (medida or codigo or pegado):
             return j
     return None
 
@@ -188,13 +218,22 @@ def _otras_maneras(valor: str) -> list[re.Pattern[str]]:
         local = re.sub(r"^(?:51)?0?1(?=\d{7}$)|^(?:51)?0?[4-8]\d(?=\d{6}$)|^51(?=9\d{8}$)", "", cifras)
         return [_de_cifras(local)] if local != cifras else []
     salen = []
-    palabras = _que_dicen(limpio)
-    hasta = next((i for i, p in enumerate(palabras) if p.isdigit() and i), 0)
+    # Sin el distrito: lo que hay hasta la coma, si ya trae el número o es «S/N»
+    sin_distrito = limpio.split(",")[0]
+    palabras = _que_dicen(sin_distrito)
+    if sin_distrito != limpio and len(palabras) > 1 and re.search(r"\d|\bs/n\b", sin_distrito):
+        salen.append(_seguidas(palabras))
+    hasta = next((i for i, p in reversed(list(enumerate(palabras))) if p[0].isdigit() and i), 0)
     calle = [p for p in palabras[:hasta] if p not in PARTICULAS and not any(p in c for c in CALLES)]
-    if calle and len(calle[-1]) >= 4:  # «Gálvez 455», de «Jr. José Gálvez 455»
-        salen.append(_seguidas([calle[-1], palabras[hasta]]))
-    if m := re.search(r"\b(?:mz|mza|manzana)\W{1,3}(\w{1,3})\W{1,4}(?:lt|lote)\W{1,3}(\w{1,4})\b", limpio):
-        salen.append(_seguidas(["mz", m[1], "lt", m[2]]))
+    for p in calle:  # «Gálvez 455», de «Jr. José Gálvez 455»; «Javier Prado 455», de «Javier Prado Este 455»
+        if len(p) >= 4 and not p.isdigit():
+            medio = r"[\W_]{1,4}(?:[a-z]+[\W_]{1,4}){0,2}?"
+            salen.append(re.compile(rf"(?<!\w){_forma(p)}{medio}{NUMERO}{_forma(palabras[hasta])}(?!\w)"))
+    if m := re.search(r"\b(?:mz|mza|manzana)\W{1,3}(\w{1,3}(?:-\w{1,2})?)\W{1,4}(?:lt|lote)\W{1,3}(\w{1,4})\b", limpio):
+        salen.append(_seguidas(["mz", *m[1].split("-"), "lt", m[2]]))
+    nombre, arroba, _ = limpio.partition("@")
+    if arroba and len(nombre) >= 6 and re.search(r"[\W\d_]", nombre):  # «rosa.mamani», sin el resto del correo
+        salen.append(_seguidas(re.findall(r"[^\W_]+", nombre)))
     return salen
 
 
@@ -238,7 +277,10 @@ class Tapador:
             self.apellidos += [_seguidas([plano(n)]) for n in nombres[1:] if len(n) > 2 and plano(n) not in PARTICULAS]
         # Lo que está en el archivo sin ser de nadie no se tapa, pero tampoco se cambia al guardar una caída
         textos = [d.valor for r in negocio.reglas for d in r.datos if isinstance(d.valor, str)]
+        for frase in negocio.cierto:
+            textos += [frase[i:j] for i, j in _numeros(frase)] + [m[0] for m in CORREO.finditer(frase)]
         self.del_archivo = [*self.patrones, *(p for v in textos if (p := _patron(v)))]
+        self.del_archivo += [p for v in textos for p in _otras_maneras(v)]
 
     def _tramos(self, texto: str) -> list[Tramo]:
         if self.apagado:

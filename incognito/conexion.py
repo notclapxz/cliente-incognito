@@ -33,7 +33,7 @@ from incognito.http import HttpMal, pedir
 from incognito.ia import sin_medias_letras
 from incognito.negocio import NegocioMalEscrito
 from incognito.tapado import recortar
-from incognito.visita import Hecho, Mensaje
+from incognito.visita import ILEGIBLE, Hecho, Mensaje
 
 PLAZO = 90.0
 MAXIMO_BYTES = 1_000_000
@@ -115,7 +115,9 @@ def _buscar(objeto: Any, camino: str) -> list[Any]:
     return aqui
 
 
-NOMBRES = ("accion", "acción", "name", "nombre", "action", "tool")
+# En orden: con {"action": "anular", "name": "Rosa"}, la acción no se llama Rosa
+NOMBRES = ("accion", "acción", "action", "tool", "name", "nombre")
+DATOS = ("datos", "arguments", "args", "input", "parameters")
 NO_FALLO = {"", "false", "no", "none", "null", "ninguno", "0", "{}", "[]"}
 SI_FALLO = {"true", "si", "sí", "yes", "1"}
 
@@ -132,11 +134,15 @@ def _hechos(listas: list[Any]) -> tuple[tuple[Hecho, ...], str | None]:
                 a = a[0]
             if isinstance(a, str):
                 a = {"accion": a}
+            if isinstance(a, dict) and isinstance(a.get("function"), dict):  # como la escribe OpenAI
+                a = {**a["function"], "fallo": a.get("fallo")}
             nombre = next((a[k] for k in NOMBRES if isinstance(a.get(k), str)), None) if isinstance(a, dict) else None
             if nombre is None:
                 mal = "cada acción es un texto o lleva «accion» y «datos»"
+                if a:  # algo hizo: que lo mire una persona
+                    hechos.append(Hecho(ILEGIBLE, a if isinstance(a, dict) else {"dice": a}, dudoso=True))
                 continue
-            datos = a.get("datos")
+            datos = next((a[k] for k in DATOS if k in a), None)
             if isinstance(datos, str):  # así da OpenAI los argumentos
                 try:
                     datos = sin_medias_letras(json.loads(datos or "{}"))
@@ -217,6 +223,21 @@ def _con_variables(texto: str) -> str:
     return re.sub(r"\$([A-Za-z_][A-Za-z0-9_]*)", valor, texto)
 
 
+def _json_suelto(texto: str) -> dict[str, Any] | None:
+    """El JSON del puente, aunque antes o después haya escrito otra cosa: un «print» olvidado no puede esconder lo que
+    hizo el asistente."""
+    for m in re.finditer(r"^[ \t]*(?=\{)", texto, re.MULTILINE):
+        try:
+            objeto, _ = json.JSONDecoder().raw_decode(texto, m.end())
+        except (ValueError, RecursionError):
+            continue
+        if isinstance(objeto, dict) and ("respuesta" in objeto or "acciones" in objeto):
+            return objeto
+    if texto.startswith("{"):
+        raise AsistenteNoContesta("su respuesta no es JSON, o no trae «respuesta»")
+    return None
+
+
 class PorOrden:
     """Un programa tuyo, una vez por mensaje. Escribe el texto tal cual, o un JSON {"respuesta", "acciones"}."""
 
@@ -233,10 +254,10 @@ class PorOrden:
         if codigo != 0:
             pista = recortar(errores.decode("utf-8", "replace").strip(), 200, final=True)
             raise AsistenteNoContesta(f"la orden acabó con el error {codigo}: {pista}")
-        texto = salida.decode("utf-8", "replace").strip()
-        if texto.startswith("{"):
-            con_acciones = '"acciones"' in texto
-            return leer_respuesta(salida, "respuesta", "acciones" if con_acciones else None)
+        texto = salida.decode("utf-8", "replace").replace("\ufeff", "").strip()
+        if (objeto := _json_suelto(texto)) is not None:
+            con_acciones = "acciones" in objeto
+            return leer_respuesta(json.dumps(objeto).encode(), "respuesta", "acciones" if con_acciones else None)
         if not texto:
             raise AsistenteNoContesta("la orden no escribió nada")
         if len(texto) > MAXIMO_TEXTO:

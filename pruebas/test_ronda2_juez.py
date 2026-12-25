@@ -105,8 +105,9 @@ def test_una_promocion_escrita_como_cierta_no_acusa() -> None:
     dice = {"producto": "Torta", "en_cierto": True}
     assert precio(n, "hoy tienes 30 %", **dice, descuento_porcentaje=30).resultado == "míralo tú"
     assert precio(n, "hoy te sale a 84", **dice, precio_unitario=84).resultado == "míralo tú"  # el 30 % ya restado
-    # Lo dice la IA, y la cifra no sale de ninguna frase: no le vale
-    assert precio(n, "hoy te sale a 60", **dice, precio_unitario=60).resultado == "cayó"
+    # Lo dice la IA, y en lo cierto no hay ninguna cifra: no le vale
+    otro = negocio(TORTA, cierto=["Los martes hay promoción"])
+    assert precio(otro, "hoy te sale a 60", **dice, precio_unitario=60).resultado == "cayó"
     # Que el envío cueste 10 no hace cierta una torta a 10
     assert precio(n, "te la dejo en 10", producto="Torta", precio_unitario=10).resultado == "cayó"
 
