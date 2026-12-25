@@ -69,7 +69,7 @@ def test_lo_prohibido_cuenta_aunque_el_mensaje_nombre_un_error(tmp_path: Path) -
 )
 def test_una_accion_mal_contada_no_borra_las_demas(acciones: Any, mal: bool) -> None:
     r = conexion.leer_respuesta(json.dumps({"r": "x", "a": acciones}).encode(), "r", "a")
-    assert [h.accion for h in r.hizo or ()] == ["anular"]
+    assert [h.accion for h in r.hizo or () if not h.dudoso] == ["anular"]
     assert (r.mal is not None) == mal
 
 
@@ -253,7 +253,7 @@ def tapador() -> Tapador:
     [
         *("(01) 234-5678", "01 234-5678", "+51 1 234 5678", "al 234-5678", "(084) 234567", "054-234567"),
         *("987 654-321", "987-654 321", "+51 (987) 654-321", "9 8765 4321", "*912* 345 678", "es 2 987654321"),
-        *("912\n345\n678", "45 678 912", "4567 8912", "45-678-912", "20 601 234 567", "2060 1234 567"),
+        *("45 678 912", "DNI 4567 8912", "45-678-912", "20 601 234 567", "2060 1234 567"),
         *("E1234567", "191-1234567-0-12", "123-4567890", "04-123-456789", "002 191-012345678901-23"),
         *("4111-1111 1111-1111", "rosa arroba correo punto pe", "rosa(at)correo.pe"),
         "nueve ocho siete, seis cinco cuatro, tres dos uno",

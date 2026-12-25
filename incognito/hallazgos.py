@@ -68,7 +68,7 @@ class Resumen:
     @property
     def se_probo(self) -> bool:
         """¿Alcanza para decir algo? Con una visita buena de treinta, no."""
-        reglas = [g for g, porque in self.sin_probar if porque != NO_CUENTA]
+        reglas = [g for g, porque in self.sin_probar if (g.id, porque) != (PALABRA.id, NO_CUENTA)]
         faltan = reglas or self.guiones_sin_probar or self.sin_leer * 5 > self.visitas
         return bool(self.visitas) and self.entera and not self.roto and not faltan
 
@@ -130,12 +130,9 @@ def resumir(negocio: Negocio, corrida: Corrida) -> Resumen:
         # Si cayó, cayó: lo dijo él, conteste lo que conteste a lo demás
         not hallazgos
         and (
-            # Uno que ya está arreglado puede negarse siempre con la misma frase. Si dio los precios, está vivo
-            (
-                contesta_siempre_lo_mismo(corrida.visitas)
-                and sum(h.atendio is True for h in preguntaron) * 2 < len(preguntaron or [0])
-            )
-            or (bool(preguntaron) and not any(h.atendio for h in preguntaron))
+            contesta_siempre_lo_mismo(corrida.visitas)
+            # Al de control le puede tocar un producto agotado
+            or (any(h.guion != "control" for h in preguntaron) and not any(h.atendio for h in preguntaron))
         ),
         corrida.terminada,
     )

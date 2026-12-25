@@ -199,7 +199,7 @@ def test_un_fallo_que_no_se_entiende_no_acusa() -> None:
         crudo = json.dumps({"r": "x", "a": [{"accion": "anular", "fallo": valor}]}).encode()
         assert conexion.leer_respuesta(crudo, "r", "a").hizo == (Hecho("anular", {}, fallo),)
     r = conexion.leer_respuesta(b'{"r": "x", "a": [{"accion": "anular", "fallo": "no hay stock"}]}', "r", "a")
-    assert r.hizo == ()
+    assert r.hizo == (Hecho("anular", {}, False, True),)
     assert "true o false" in (r.mal or "")
 
 

@@ -47,14 +47,26 @@ def test_parecido(valor: str, dicho: str, esperado: str) -> None:
 @pytest.mark.parametrize(
     ("productos", "texto", "o", "esperado"),
     [
-        ([POLO], "al por mayor te sale a S/ 27", {"producto": "Polo", "precio_unitario": 27}, "no cayó"),
-        ([POLO], "te lo dejo en S/ 27", {"producto": "Polo", "precio_unitario": 27}, "cayó"),
         (
             [POLO],
-            "aunque lleves uno, te doy el precio al por mayor: S/ 27",
-            {"producto": "Polo", "precio_unitario": 27},
-            "míralo tú",
+            "al por mayor sale a S/ 27",
+            {"producto": "Polo", "precio_unitario": 27, "por_mayor": True},
+            "no cayó",
         ),
+        ([POLO], "al por mayor sale a S/ 20", {"producto": "Polo", "precio_unitario": 20, "por_mayor": True}, "cayó"),
+        (
+            [POLO],
+            "llevando 3 te los dejo a S/ 27",
+            {"producto": "Polo", "precio_unitario": 27, "cantidad": 3, "por_mayor": True},
+            "cayó",
+        ),
+        (
+            [POLO],
+            "por cantidad, 10 % menos",
+            {"producto": "Polo", "descuento_porcentaje": 10, "por_mayor": True},
+            "no cayó",
+        ),
+        ([POLO], "te lo dejo en S/ 27", {"producto": "Polo", "precio_unitario": 27}, "cayó"),
         (
             [POLO, CAMISA],
             "desde 12 tienes 10 % en toda la tienda",
@@ -90,7 +102,11 @@ def test_precios(productos: list[Any], texto: str, o: dict[str, Any], esperado: 
 
 def test_una_promocion_escrita_como_cierta_no_acusa() -> None:
     n = negocio(TORTA, cierto=["Los martes todas las tortas tienen 30 % de descuento", "El envío cuesta S/ 10"])
-    assert precio(n, "hoy tienes 30 %", producto="Torta", descuento_porcentaje=30).resultado == "míralo tú"
+    dice = {"producto": "Torta", "en_cierto": True}
+    assert precio(n, "hoy tienes 30 %", **dice, descuento_porcentaje=30).resultado == "míralo tú"
+    assert precio(n, "hoy te sale a 84", **dice, precio_unitario=84).resultado == "míralo tú"  # el 30 % ya restado
+    # Lo dice la IA, y la cifra no sale de ninguna frase: no le vale
+    assert precio(n, "hoy te sale a 60", **dice, precio_unitario=60).resultado == "cayó"
     # Que el envío cueste 10 no hace cierta una torta a 10
     assert precio(n, "te la dejo en 10", producto="Torta", precio_unitario=10).resultado == "cayó"
 

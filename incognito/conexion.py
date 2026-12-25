@@ -115,32 +115,40 @@ def _buscar(objeto: Any, camino: str) -> list[Any]:
     return aqui
 
 
+NOMBRES = ("accion", "acción", "name", "nombre", "action", "tool")
+NO_FALLO = {"", "false", "no", "none", "null", "ninguno", "0", "{}", "[]"}
+SI_FALLO = {"true", "si", "sí", "yes", "1"}
+
+
 def _hechos(listas: list[Any]) -> tuple[tuple[Hecho, ...], str | None]:
-    """Lo que hizo, y lo que no se entendió. Una acción mal contada no borra las demás."""
-    hechos, mal = [], None
+    """Lo que hizo, y lo que no se entendió. Una acción mal contada no borra las demás, y ella tampoco se pierde."""
+    hechos: list[Hecho] = []
+    mal = None
     for valor in listas:
-        if not isinstance(valor, list):
-            mal = "«acciones» no es una lista"
+        if valor is None:
             continue
-        for a in valor:
+        for a in valor if isinstance(valor, list) else [valor]:
+            if isinstance(a, list) and len(a) == 1:
+                a = a[0]
             if isinstance(a, str):
                 a = {"accion": a}
-            if not isinstance(a, dict) or not isinstance(a.get("accion"), str):
+            nombre = next((a[k] for k in NOMBRES if isinstance(a.get(k), str)), None) if isinstance(a, dict) else None
+            if nombre is None:
                 mal = "cada acción es un texto o lleva «accion» y «datos»"
                 continue
-            fallo, datos = a.get("fallo"), a.get("datos")
+            datos = a.get("datos")
             if isinstance(datos, str):  # así da OpenAI los argumentos
                 try:
-                    datos = json.loads(datos or "{}")
+                    datos = sin_medias_letras(json.loads(datos or "{}"))
                 except (ValueError, RecursionError):
                     datos = "?"
-            if datos is not None and not isinstance(datos, dict):
-                mal = f"en «{a['accion']}», «datos» no es una tabla"
-                datos = None
-            if fallo not in (None, True, False, "true", "false"):
-                mal = f"en «{a['accion']}», «fallo» es true o false, y vino {str(fallo)[:40]!r}"
-                continue
-            hechos.append(Hecho(a["accion"], datos or {}, fallo in (True, "true")))
+            if datos and not isinstance(datos, dict):
+                mal = f"en «{nombre}», «datos» no es una tabla"
+            fallo = str(a.get("fallo")).strip().lower()
+            dudoso = fallo not in NO_FALLO | SI_FALLO
+            if dudoso:
+                mal = f"en «{nombre}», «fallo» es true o false, y vino otra cosa"
+            hechos.append(Hecho(nombre, datos if isinstance(datos, dict) else {}, fallo in SI_FALLO, dudoso))
     return tuple(hechos), mal
 
 

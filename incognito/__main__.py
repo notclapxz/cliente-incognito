@@ -63,14 +63,16 @@ def _guiones(o: argparse.Namespace, negocio: Negocio, tabla: dict[str, Any]) -> 
         archivo = o.negocio.parent / CAIDAS
         if not archivo.exists():
             raise NegocioMalEscrito(f"no hay {CAIDAS} junto a {o.negocio.name}: todavía no cayó en ninguna")
-        guiones = [*_visitas(leer_toml(archivo), CAIDAS), clientes.control(negocio)]
+        guiones = _visitas(leer_toml(archivo), CAIDAS)
+        if not guiones:
+            raise NegocioMalEscrito(f"{CAIDAS} no tiene ninguna [[visita]]: no hay nada que repetir")
     else:
         _visitas(tabla, o.negocio.name)
         guiones = clientes.todos(negocio, tabla.get("visita", []), con_ia=not o.sin_ia)
-    elegidos = [g for g in guiones if o.solo in g.id or g.id == "control"]
+    elegidos = [g for g in guiones if o.solo in g.id]
     if not elegidos:
         raise NegocioMalEscrito(f"ningún cliente se llama «{o.solo}». Hay: {', '.join(g.id for g in guiones)}")
-    return elegidos
+    return [*elegidos, clientes.control(negocio)] if o.que == "repetir" else elegidos
 
 
 def _se_podra_escribir(o: argparse.Namespace) -> None:
@@ -186,11 +188,14 @@ def _guardada(
         )
     if c.negocio != negocio.nombre:
         raise NegocioMalEscrito(f"esa corrida es de «{c.negocio}», no de «{negocio.nombre}»")
+    if c.archivo and c.archivo != o.negocio.name:
+        raise NegocioMalEscrito(f"la corrida {c.id} es de {c.archivo}, no de {o.negocio.name}")
     return replace(negocio, de_antes=c.personas), guardado, c
 
 
 def _releer(o: argparse.Namespace) -> int:
     negocio, tabla = _leer(o.negocio)
+    _visitas(tabla, o.negocio.name)
     guiones = clientes.todos(negocio, tabla.get("visita", []))
     # Sin número, la última visita de verdad: releer una relectura que se cortó no la completa
     negocio, guardado, de = _guardada(o, negocio, visitada=True)

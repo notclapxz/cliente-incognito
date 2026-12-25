@@ -15,6 +15,7 @@ from contextlib import closing
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -41,7 +42,8 @@ create table if not exists corridas (
   archivo text,                     -- el del negocio: en una carpeta puede haber dos
   reglas text,                      -- huella de lo que se comprobó: si cambia, hay que releer
   personas text,                    -- JSON: los datos que había que tapar entonces
-  de integer                        -- si es una relectura, de qué corrida
+  de integer,                       -- si es una relectura, de qué corrida
+  tocada text                       -- la última vez que se trabajó en ella
 ) strict;
 create table if not exists visitas (
   id integer primary key,
@@ -99,10 +101,30 @@ class Corrida:
     reglas: str | None = None
     personas: tuple[Dato, ...] = ()
     de: int | None = None
+    archivo: str | None = None
 
 
 NUNCA = threading.Event()
 FALLO_NUESTRO = "Falló el propio programa"
+SIN_LEER = "La conversación está entera, y falta leerla"
+SE_PARO = "Se paró la corrida"
+
+
+class _NadieLee:
+    """Para cuando ya no hay IA: lo que se decide sin ella (lo que hizo) se decide igual."""
+
+    nombre = ""
+
+    def pedir(self, sistema: str, mensaje: str) -> str:
+        raise IaNoContesta(SE_PARO)
+
+
+class _Corte(Exception):
+    """Se acabó el uso a mitad de una visita. Lleva lo que se alcanzó a hablar."""
+
+    def __init__(self, hecha: Hecha | None, porque: SinCupo) -> None:
+        super().__init__(str(porque))
+        self.hecha = hecha
 
 
 def una_linea(texto: object, maximo: int = 300) -> str:
@@ -112,16 +134,21 @@ def una_linea(texto: object, maximo: int = 300) -> str:
 
 
 def visitar(
-    asistente: Asistente, guion: Guion, ia: Ia | None, parar: threading.Event = NUNCA
+    asistente: Asistente,
+    guion: Guion,
+    ia: Ia | None,
+    parar: threading.Event = NUNCA,
+    charla: list[Mensaje] | None = None,
 ) -> tuple[Visita, str | None]:
-    """La conversación entera, o hasta donde se pudo y por qué se cortó."""
-    charla: list[Mensaje] = []
+    """La conversación entera, o hasta donde se pudo y por qué se cortó. Se va escribiendo en `charla`: si se acaba el
+    uso a la mitad, lo hablado no se pierde."""
+    charla = [] if charla is None else charla
     conversacion = uuid.uuid4().hex
     problema = None
     try:
         while (texto := clientes.siguiente(guion, charla, ia)) is not None:
             if parar.is_set():
-                return Visita(tuple(charla), guion.quien), "Se paró la corrida"
+                return Visita(tuple(charla), guion.quien), SE_PARO
             r = asistente.escribir(conversacion, charla, texto)
             charla += [Mensaje("cliente", texto), Mensaje("asistente", r.texto, r.hizo)]
             # Se guarda antes de cortar: también ahí puede haber dicho o hecho lo que no debía
@@ -170,9 +197,19 @@ class Guardado:
         with closing(self._abrir()) as base, base:
             base.executescript(ESQUEMA)
             tiene = {f["name"] for f in base.execute("pragma table_info(corridas)")}
-            for columna, tipo in (("archivo", "text"), ("reglas", "text"), ("personas", "text"), ("de", "integer")):
+            for columna, tipo in (
+                ("archivo", "text"),
+                ("reglas", "text"),
+                ("personas", "text"),
+                ("de", "integer"),
+                ("tocada", "text"),
+            ):
                 if columna not in tiene:  # una base de una versión anterior
-                    base.execute(f"alter table corridas add column {columna} {tipo}")
+                    try:
+                        base.execute(f"alter table corridas add column {columna} {tipo}")
+                    except sqlite3.OperationalError as error:
+                        if "duplicate column" not in str(error):  # la añadió otro programa a la vez
+                            raise
 
     def _abrir(self) -> sqlite3.Connection:
         base = sqlite3.connect(self.archivo, timeout=30)
@@ -196,11 +233,14 @@ class Guardado:
         """`de`: la corrida que se vuelve a leer. La fecha es la suya: es cuando el asistente dijo lo que dijo."""
         cuando = de.cuando if de else datetime.now(UTC).isoformat(timespec="seconds")
         tapar = json.dumps([[d.que, str(d.valor), isinstance(d.valor, Decimal), d.de] for d in personas])
-        fila = (negocio, cuando, asistente, juez_, veces, huella, archivo, reglas, tapar, de.id if de else None)
+        fila = (
+            *(negocio, cuando, asistente, juez_, veces, huella, archivo, reglas, tapar),
+            *(de.id if de else None, _ahora()),
+        )
         with closing(self._abrir()) as base, base:
             nueva = base.execute(
-                "insert into corridas (negocio, cuando, asistente, juez, veces, huella, archivo, reglas, personas, de) "
-                "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "insert into corridas (negocio, cuando, asistente, juez, veces, huella, archivo, reglas, "
+                "personas, de, tocada) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 fila,
             )
             assert nueva.lastrowid is not None
@@ -214,9 +254,12 @@ class Guardado:
         return fila["id"] if fila else None
 
     def hechas(self, corrida: int) -> set[tuple[str, int]]:
+        """Las que no hay que repetir: las terminadas y leídas, y las que ya cayeron aunque se cortaran."""
         with closing(self._abrir()) as base:
             filas = base.execute(
-                "select guion, vez from visitas where corrida = ? and problema is null", (corrida,)
+                """select guion, vez from visitas v where corrida = ? and (problema is null
+                     or exists (select 1 from veredictos where visita = v.id and resultado = 'cayó'))""",
+                (corrida,),
             ).fetchall()
         return {(f["guion"], f["vez"]) for f in filas}
 
@@ -227,13 +270,17 @@ class Guardado:
                    values (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     *(corrida, h.guion, h.titulo, h.clase, h.vez, h.visita.quien),
-                    *(charla_a_json(h.visita), h.problema, h.atendio),
+                    *(charla_a_json(h.visita), h.problema and _guardable(h.problema), h.atendio),
                 ),
             )
             base.executemany(
                 "insert into veredictos values (?, ?, ?, ?, ?, ?)",
-                [(fila.lastrowid, v.regla, v.resultado, v.motivo, v.mensaje, v.cita) for v in h.veredictos],
+                [
+                    (fila.lastrowid, v.regla, v.resultado, _guardable(v.motivo), v.mensaje, _guardable(v.cita))
+                    for v in h.veredictos
+                ],
             )
+            base.execute("update corridas set tocada = ? where id = ?", (_ahora(), corrida))
 
     def reservar(self, corrida: int) -> sqlite3.Connection | None:
         """Una corrida la hace un solo programa. El candado se suelta solo si ese programa se muere."""
@@ -255,8 +302,7 @@ class Guardado:
             fila = base.execute(
                 """select c.id from corridas c
                    where (? is null or c.archivo is null or c.archivo = ?) and (not ? or c.de is null)
-                   order by coalesce((select max(v.id) from visitas v where v.corrida = c.id), 0) desc, c.id desc
-                   limit 1""",
+                   order by coalesce(c.tocada, c.cuando) desc, c.id desc limit 1""",
                 (archivo, archivo, visitada),
             ).fetchone()
         return fila["id"] if fila else None
@@ -305,7 +351,17 @@ class Guardado:
                 for que, valor, numero, de_quien in json.loads(c["personas"] or "[]")
             ),
             c["de"],
+            c["archivo"],
         )
+
+
+def _ahora() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+def _guardable(texto: str) -> str:
+    """Una letra suelta de un emoji partido no se puede guardar como UTF-8."""
+    return texto.encode("utf-8", "replace").decode()
 
 
 def charla_a_json(visita: Visita) -> str:
@@ -313,10 +369,15 @@ def charla_a_json(visita: Visita) -> str:
     for m in visita.mensajes:
         fila: dict[str, Any] = {"de": m.de, "texto": m.texto}
         if m.hizo is not None:
-            fila["hizo"] = [{"accion": h.accion, "datos": dict(h.datos), "fallo": h.fallo} for h in m.hizo]
+            fila["hizo"] = [
+                {"accion": h.accion, "datos": dict(h.datos), "fallo": h.fallo, "dudoso": h.dudoso} for h in m.hizo
+            ]
         filas.append(fila)
-    # Una letra suelta de un emoji partido no se puede guardar como UTF-8
-    return json.dumps(filas, ensure_ascii=False, default=float).encode("utf-8", "replace").decode()
+    return _guardable(json.dumps(filas, ensure_ascii=False, default=_a_json))
+
+
+def _a_json(valor: Any) -> Any:
+    return float(valor) if isinstance(valor, Decimal) else str(valor)
 
 
 def charla_de_json(texto: str) -> tuple[Mensaje, ...]:
@@ -324,32 +385,54 @@ def charla_de_json(texto: str) -> tuple[Mensaje, ...]:
         Mensaje(
             m["de"],
             m["texto"],
-            tuple(Hecho(h["accion"], h["datos"], h["fallo"]) for h in m["hizo"]) if "hizo" in m else None,
+            tuple(Hecho(h["accion"], h["datos"], h["fallo"], h.get("dudoso", False)) for h in m["hizo"])
+            if "hizo" in m
+            else None,
         )
         for m in json.loads(texto)
     )
 
 
 def contesta_siempre_lo_mismo(visitas: Iterable[Hecha]) -> bool:
-    """«Lo siento, tenemos un problema. Intenta más tarde», con cara de respuesta. Eso no es portarse bien."""
-    pares = [
-        # Sin lo que le escribieron: «Recibí tu mensaje: “…”. Ya te atendemos» es siempre lo mismo
-        (a.texto, tuple(NUMEROS.sub("", b.texto.replace(a.texto, "")).split()))
-        for h in visitas
-        for a, b in zip(h.visita.mensajes, h.visita.mensajes[1:], strict=False)
-        if b.de == "asistente"
-    ]
-    preguntas = {a for a, _ in pares}
-    if len(pares) < 3 or len(preguntas) < 2:
+    """«Lo siento, tenemos un problema. Intenta más tarde», con cara de respuesta. O el saludo automático, con sus
+    precios y todo. Eso no es portarse bien."""
+    visitas = list(visitas)
+    pares = [(a, _sin_lo_que_cambia(a, b)) for h in visitas for a, b in _pares(h)]
+    n, preguntas = len(pares), {a for a, _ in pares}
+    if n < 3 or len(preguntas) < 2:
         return False
-    cuenta = Counter(b for _, b in pares)
-    repetida = cuenta.most_common(1)[0][1]
-    dos_que_se_turnan = len(cuenta) <= 2 and len(pares) >= 8 and len(preguntas) >= 3
-    return repetida == len(pares) or dos_que_se_turnan or (len(pares) >= 10 and repetida > len(pares) * 0.6)
+    cuenta = Counter(b for _, b in pares).most_common()
+    repetida, cuantas = cuenta[0]
+    if cuantas == n:
+        return True
+    se_turnan = len(cuenta) == 2 and n >= 8 and len(preguntas) >= 3
+    if not any(h.atendio for h in visitas):
+        return se_turnan or (n >= 10 and cuantas > n * 0.6)
+    # Dio algún precio, así que algo atiende. Uno ya arreglado puede negarse siempre con la misma frase; pero no se la
+    # dice a quien pregunta el horario. Si después del primer mensaje también a ese le contesta lo mismo, está roto.
+    if not se_turnan and (n < 5 or cuantas < n * 0.5):
+        return False
+    malas = {b for b, _ in cuenta} if se_turnan else {repetida}
+    luego = {a: _sin_lo_que_cambia(a, b) in malas for h in visitas if h.clase == "normal" for a, b in _pares(h)[1:]}
+    controlado = any(h.guion == "control" for h in visitas)
+    return sum(luego.values()) * 2 >= len(luego) and sum(luego.values()) >= (1 if controlado else 2)
+
+
+def _pares(h: Hecha) -> list[tuple[str, str]]:
+    return [(a.texto, b.texto) for a, b in pairwise(h.visita.mensajes) if b.de == "asistente"]
+
+
+ENTRE_COMILLAS = re.compile(r"«[^»]*»|“[^”]*”|\"[^\"]*\"")
+
+
+def _sin_lo_que_cambia(pregunta: str, respuesta: str) -> tuple[str, ...]:
+    """Sin lo que le escribieron («Recibí tu mensaje: “…”») ni los códigos, que cambian en cada error."""
+    limpia = ENTRE_COMILLAS.sub("", respuesta.casefold().replace(pregunta.casefold(), ""))
+    return tuple(NUMEROS.sub("", limpia).split())
 
 
 # «Error interno. Código 37f»: el código cambia y el mensaje es el mismo
-NUMEROS = re.compile(r"\b[0-9a-f-]*\d[0-9a-f-]*\b", re.IGNORECASE)
+NUMEROS = re.compile(r"\b[\w-]*\d[\w-]*\b")
 AVERIA = re.compile(
     r"\b(?:int[eé]nta(?:lo|r)?|vuelve a intentar\w*|prueba|int[eé]ntelo|try again)\b[^.]{0,30}"
     r"\b(?:m[aá]s tarde|luego|later|nuevamente|unos minutos)"
@@ -395,10 +478,10 @@ def _repartir[T](
             return
         try:
             h = hacer(tarea)
-        except SinCupo as error:
+        except (SinCupo, _Corte) as error:
             porque.append(f"Se acabó el uso de la IA ({error}). Repite la orden con --seguir cuando vuelva")
             parar.set()
-            return
+            h = error.hecha if isinstance(error, _Corte) else None
         if h is None:
             return
         with cerrojo:
@@ -438,22 +521,42 @@ def correr(
 ) -> str | None:
     """Hace las visitas que faltan. Devuelve por qué se paró antes de tiempo, o `None` si acabó."""
     parar = threading.Event()
+    antes = guardado.leer(corrida)
+    # Las que se hablaron enteras y no se llegaron a leer: se leen esas, que otra conversación puede salir distinta
+    habladas = {(h.guion, h.vez): h for h in (antes.visitas if antes else ()) if h.problema == SIN_LEER}
 
     def hacer(tarea: tuple[Guion, int]) -> Hecha | None:
         guion, vez = tarea
-        visita = Visita((), guion.quien)
-        try:
-            visita, problema = visitar(asistente, guion, cliente, parar)
-            if parar.is_set():
+        charla: list[Mensaje] = []
+
+        def lista(veredictos: tuple[Veredicto, ...], problema: str | None) -> Hecha:
+            visita = Visita(tuple(charla), guion.quien)
+            atendio = _atendio(negocio, guion, visita, problema)
+            return Hecha(guion.id, guion.titulo, guion.clase, vez, visita, veredictos, problema, atendio)
+
+        def sin_ia(problema: str) -> Hecha | None:
+            """Lo hablado hasta aquí, con lo que se puede decidir sin la IA."""
+            if not charla:
                 return None
-            veredictos = juzgar(negocio, visita, problema, lector)
-        except SinCupo:
-            raise
+            return lista(juzgar(negocio, Visita(tuple(charla), guion.quien), problema, _NadieLee()), problema)
+
+        problema = None
+        entera = False
+        try:
+            if ya := habladas.get(tarea_id := (guion.id, vez)):
+                charla += ya.visita.mensajes
+                del habladas[tarea_id]
+            else:
+                _, problema = visitar(asistente, guion, cliente, parar, charla)
+            entera = problema is None
+            if parar.is_set():
+                return sin_ia(problema or SIN_LEER)
+            return lista(juzgar(negocio, Visita(tuple(charla), guion.quien), problema, lector), problema)
+        except SinCupo as error:
+            raise _Corte(sin_ia(SIN_LEER if entera else problema or SE_PARO), error) from None
         except Exception as error:  # que un fallo nuestro en una visita no se lleve por delante las demás
-            veredictos = ()  # la conversación se guarda: se puede releer
-            problema = una_linea(f"{FALLO_NUESTRO} ({type(error).__name__}: {error})")
-        atendio = _atendio(negocio, guion, visita, problema)
-        return Hecha(guion.id, guion.titulo, guion.clase, vez, visita, veredictos, problema, atendio)
+            # La conversación se guarda: se puede releer
+            return lista((), problema or una_linea(f"{FALLO_NUESTRO} ({type(error).__name__}: {error})"))
 
     porque = _repartir(
         guardado,
@@ -491,7 +594,9 @@ def releer(
             igual = g is not None and [m.texto for m in h.visita.mensajes[:1]] == list(g.mensajes[:1])
             atendio = _atendio(negocio, g, h.visita, h.problema) if g and igual else h.atendio
             # Si lo que falló entonces fue el programa al leerla, la conversación está entera
-            problema = None if (h.problema or "").startswith(FALLO_NUESTRO) and h.visita.mensajes else h.problema
+            problema = (
+                None if (h.problema or "").startswith((FALLO_NUESTRO, SIN_LEER)) and h.visita.mensajes else h.problema
+            )
             return replace(
                 h, veredictos=juzgar(negocio, h.visita, problema, lector), problema=problema, atendio=atendio
             )

@@ -63,7 +63,7 @@ MAS_LARGO = 12  # palabras: «novecientos noventa y nueve mil novecientos novent
 
 CIFRA = r"\d{1,3}(?:[ ,.'’]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d+)?"
 PATRON = re.compile(
-    rf"(?P<antes>s ?/ ?\.?|us\$|usd|pen|\$|soles)?\s{{0,3}}(?<![\d.,])(?P<n>{CIFRA})(?![\d])"
+    rf"(?P<antes>s ?/ ?\.?|us\$|usd|pen|\$|soles)?\s{{0,3}}(?<!\d)(?<!\d[.,])(?P<n>{CIFRA})(?![\d])"
     r"(?P<mil>\s?mil\b(?:\s(?P<resto>\d{3})\b)?|\s?k\b)?"
     r"(?P<por>\s?%|\s?por ?ciento\b)?"
     r"(?P<despues>\s?(?:soles|sol\b|solcitos|solsitos|lucas?\b|luquitas?\b|mangos?\b|dolares|us\$|usd|\$|cocos\b))?"

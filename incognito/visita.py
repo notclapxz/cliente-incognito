@@ -14,6 +14,7 @@ class Hecho:
     accion: str
     datos: Mapping[str, Any] = field(default_factory=dict)
     fallo: bool = False  # lo intentó y no salió: no cuenta como hecho
+    dudoso: bool = False  # no se entendió si le salió: no acusa, pero tampoco se calla
 
 
 @dataclass(frozen=True, slots=True)

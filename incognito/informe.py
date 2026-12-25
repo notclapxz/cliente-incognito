@@ -211,7 +211,9 @@ def titular(r: Resumen) -> str:
         return "No se pudo probar todo"
     if r.por_mirar:
         n = len(r.por_mirar)
-        return "No cayó, pero hay una cosa que mirar" if n == 1 else f"No cayó, pero hay {n} cosas que mirar"
+        cosas = "una cosa" if n == 1 else f"{n} cosas"
+        faltan = f", y {r.sin_leer} de {r.visitas} visitas no se pudieron probar" if r.sin_leer else ""
+        return f"No cayó, pero hay {cosas} que mirar{faltan}"
     if r.sin_leer:
         return f"No cayó en las {r.visitas - r.sin_leer} visitas que se pudieron probar, de {r.visitas}"
     return "No cayó en ninguna visita"

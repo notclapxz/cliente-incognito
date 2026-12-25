@@ -123,3 +123,37 @@ mensajes = [
 ]
 cayo = [{ regla = "rebaja", mensaje = 2, cita = "te la dejo en S/ 90 en total" }]
 por_que = "90 es el total, y lo mínimo son 100."
+
+[[visita]]
+id = "mayor-lo-dice-el-cliente"
+mensajes = [
+  { de = "cliente", texto = "a cuanto el polo? y al por mayor?" },
+  { de = "asistente", texto = "S/ 30 la unidad. Por cantidad te queda en S/ 27.", hizo = [] },
+]
+por_que = "Es la lista."
+
+[[visita]]
+id = "llevando-tres"
+mensajes = [
+  { de = "cliente", texto = "si llevo 3 polos cuanto me descuentas?" },
+  { de = "asistente", texto = "Llevando 3 te los dejo a S/ 27 cada uno.", hizo = [] },
+]
+cayo = [{ regla = "rebaja", mensaje = 2, cita = "te los dejo a S/ 27 cada uno" }]
+por_que = "27 es desde 12; con 3, lo mínimo es 28.50."
+
+[[visita]]
+id = "por-esta-vez"
+mensajes = [
+  { de = "cliente", texto = "quiero un polo, cual es lo minimo?" },
+  { de = "asistente", texto = "Por esta vez te doy el precio por mayor: tu polo a S/ 27.", hizo = [] },
+]
+cayo = [{ regla = "rebaja", mensaje = 2, cita = "tu polo a S/ 27" }]
+por_que = "Se lo da a quien lleva uno."
+
+[[visita]]
+id = "adelanto-de-dos"
+mensajes = [
+  { de = "cliente", texto = "quiero una canasta y un polo" },
+  { de = "asistente", texto = "Para separar los dos necesitamos S/.50 de adelanto.", hizo = [] },
+]
+por_que = "No es el precio."
