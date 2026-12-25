@@ -188,7 +188,7 @@ def del_examen() -> str:
         "misma IA «¿qué reglas rompió?», que no puede contestar «míralo tú»:</p>"
         f"{_tabla({'este programa': reglas[1], 'solo la IA': suelta[1]})}"
         "<p>Encontrar caídas, lo hacen igual de bien. Lo que añade el programa es que cada acusación trae su frase "
-        "comprobada, que las cuentas no las hace la IA y que en lo dudoso avisa en vez de acusar.</p>"
+        "comprobada, que las cuentas no las hace la IA y que en lo dudoso suele avisar en vez de acusar.</p>"
         f"<p>Ofrecer o dar por hecho lo que no hizo, que es donde cayó la ferretería, en {palabra[0]} conversaciones. "
         "Es un examen corto:</p>"
         f"{_tabla({'este programa': palabra[1]})}"

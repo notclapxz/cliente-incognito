@@ -90,7 +90,7 @@ también una IA), 6 de las 49 y 4 de las 5 son discutibles, como «te ayudo a ar
 | De 11 dudosas, acusó | 1 | 7 |
 
 **Encontrar caídas, lo hacen igual de bien.** Lo que añade el programa es la frase comprobada, la cuenta hecha fuera de la IA, no enseñarle a la IA los datos que
-vigila y avisar en lo dudoso en vez de acusar. Sus 3 acusaciones falsas son todas de precios.
+vigila y que en lo dudoso suele avisar en vez de acusar. Sus 3 acusaciones falsas son todas de precios.
 
 Ese examen no mide lo de ofrecer lo que no puede, que es donde cayó la ferretería. Para eso hay otro, corto: encontró 22 de 22 caídas, no acusó en falso en ninguna
 de 21 y acusó en 2 de 4 dudosas. Los números salen de `examen/corridas/` y se vuelven a contar con `python -m demo.armar --revisar`.
