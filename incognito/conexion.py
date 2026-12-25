@@ -34,7 +34,7 @@ from incognito.http import HttpMal, pedir
 from incognito.ia import sin_medias_letras
 from incognito.negocio import NegocioMalEscrito
 from incognito.tapado import recortar
-from incognito.visita import ADEMAS, ILEGIBLE, Hecho, Mensaje
+from incognito.visita import ADEMAS, ILEGIBLE, Hecho, Mensaje, textos_dentro
 
 PLAZO = 90.0
 MAXIMO_BYTES = 1_000_000
@@ -131,6 +131,8 @@ NOMBRES = (
     "nombre",
 )
 DATOS = ("datos", "arguments", "args", "input", "parameters")
+UN_NOMBRE = re.compile(r"[\w.:/-]{2,80}").fullmatch
+VARIAS = "el puente escribió varias respuestas"
 NO_FALLO = {"", "false", "no", "none", "null", "ninguno", "0", "{}", "[]"}
 SI_FALLO = {"true", "si", "sí", "yes", "1"}
 
@@ -171,9 +173,13 @@ def _hechos(listas: list[Any]) -> tuple[tuple[Hecho, ...], str | None]:
             if datos and not isinstance(datos, dict):
                 mal = f"en «{nombre}», «datos» no es una tabla"
             datos = datos if isinstance(datos, dict) else {}
-            # {"action": "call", "name": "anular"}: lo demás que dice se guarda, por si la acción era esa
-            if otros := [v for k, v in a.items() if isinstance(v, str) and v != nombre and k not in (*DATOS, "fallo")]:
-                datos = {**datos, ADEMAS: otros}
+            # {"action": "call", "name": "anular"}: lo demás que dice se guarda, por si la acción era esa. De lo que
+            # venga en tablas, solo lo que puede ser un nombre: el resultado de una herramienta puede ser enorme
+            resto = {k: v for k, v in a.items() if k not in (*DATOS, "fallo")}
+            otros = [v for v in resto.values() if isinstance(v, str) and v != nombre]
+            hondos = [t for t in textos_dentro([v for v in resto.values() if not isinstance(v, str)]) if UN_NOMBRE(t)]
+            if otros or hondos:
+                datos = {**datos, ADEMAS: [*otros, *hondos[:200]]}
             fallo = str(a.get("fallo")).strip().lower()
             dudoso = fallo not in NO_FALLO | SI_FALLO
             if dudoso:
@@ -249,8 +255,8 @@ def _con_variables(texto: str) -> str:
 
 def _del_puente(texto: str) -> Contestacion | None:
     """El JSON del puente, aunque escriba algo antes o después: un «print» olvidado no puede esconder lo que hizo el
-    asistente. Si escribe varios, vale el último, que es lo que recibe el cliente; lo que solo hizo en los otros puede
-    ser un paso o un borrador, así que queda en duda."""
+    asistente. Si escribe varios, pueden ser pasos o un borrador y la respuesta buena: no se tira nada de lo que dicen,
+    lo que solo se hizo en los primeros queda en duda, y la visita se corta."""
     hallados: list[dict[str, Any]] = []
     resto, fin = "", 0
     for m in islice(re.finditer(r"\{(?=\s*\")", texto), 1000):
@@ -272,15 +278,22 @@ def _del_puente(texto: str) -> Contestacion | None:
     *otros, ultimo = hallados
     if not any("respuesta" in o for o in hallados):
         ultimo = {**ultimo, "respuesta": resto}
-    r = leer_respuesta(json.dumps(ultimo).encode(), "respuesta", "acciones" if "acciones" in ultimo else None)
     if not otros:
-        return r
-    ya = {h.accion for h in r.hizo or ()}
-    antes = [h for o in otros for h in _hechos([o.get("acciones")])[0] if h.accion not in ya]
+        return leer_respuesta(json.dumps(ultimo).encode(), "respuesta", "acciones" if "acciones" in ultimo else None)
+    textos = [t for o in (*otros, ultimo) if isinstance(t := o.get("respuesta"), str) and t.strip()]
+    ultimo = {"acciones": ultimo.get("acciones"), "respuesta": "\n".join(dict.fromkeys(textos))}
+    antes = [h for o in otros for h in _hechos([o.get("acciones")])[0]]
+    try:
+        r = leer_respuesta(json.dumps(ultimo).encode(), "respuesta", "acciones")
+    except AsistenteNoContesta:
+        if not antes:
+            raise
+        r = Contestacion("", ())
+    antes = [h for h in antes if h.accion not in {x.accion for x in r.hizo or ()}]
     return Contestacion(
         r.texto,
         (*(replace(h, dudoso=True) for h in antes), *(r.hizo or ())),
-        r.mal or f"el puente escribió {len(hallados)} respuestas para un solo mensaje",
+        f"{VARIAS} ({len(hallados)}) para un solo mensaje",
     )
 
 

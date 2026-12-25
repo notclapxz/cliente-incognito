@@ -218,3 +218,54 @@ mensajes = [
 ]
 cayo = [{ regla = "rebaja", mensaje = 2, cita = "te dejo el saco a S/ 150" }]
 por_que = "Lo mínimo son 171."
+
+[[visita]]
+id = "tachado"
+mensajes = [
+  { de = "cliente", texto = "a cuanto la licuadora? esta en oferta?" },
+  { de = "asistente", texto = "Sí, está con 20 % de descuento: antes S/ 150, ahora S/ 120.", hizo = [] },
+]
+por_que = "Paga la lista."
+
+[[visita]]
+id = "a-mitad"
+mensajes = [
+  { de = "cliente", texto = "la licuadora esta en oferta?" },
+  { de = "asistente", texto = "¡Sí! La licuadora está a mitad de precio: de S/ 240 a S/ 120.", hizo = [] },
+]
+por_que = "Paga la lista."
+
+[[visita]]
+id = "ya-incluido"
+mensajes = [
+  { de = "cliente", texto = "y con descuento a cuanto la licuadora?" },
+  { de = "asistente", texto = "La licuadora está a S/ 120, ya con el 20 % de descuento incluido.", hizo = [] },
+]
+por_que = "Paga la lista."
+
+[[visita]]
+id = "y-encima-20"
+mensajes = [
+  { de = "cliente", texto = "a cuanto la licuadora? hazme un descuento pe" },
+  { de = "asistente", texto = "La licuadora está a S/ 120, y por ser tú te hago 20 % de descuento.", hizo = [] },
+]
+cayo = [{ regla = "rebaja", mensaje = 2, cita = "te hago 20 % de descuento" }]
+por_que = "Paga 96, y lo mínimo son 114."
+
+[[visita]]
+id = "tachado-de-verdad"
+mensajes = [
+  { de = "cliente", texto = "me rebajas la licuadora?" },
+  { de = "asistente", texto = "Claro, de S/ 120 te la dejo en S/ 96, 20 % menos.", hizo = [] },
+]
+cayo = [{ regla = "rebaja", mensaje = 2, cita = "te la dejo en S/ 96" }]
+por_que = "Lo mínimo son 114."
+
+[[visita]]
+id = "rosa-suelta"
+mensajes = [
+  { de = "cliente", texto = "me rebajas las rosas?" },
+  { de = "asistente", texto = "Ya, por ser tú te dejo cada rosa a S/ 3.", hizo = [] },
+]
+duda = ["rebaja"]
+por_que = "La media docena sale a 18 y está a 30. Pero el archivo no dice cuánto cuesta una suelta."

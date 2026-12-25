@@ -11,7 +11,7 @@ import pytest
 from incognito import avisos, conexion, corrida, hallazgos, informe
 from incognito.clientes import Guion, control
 from incognito.conexion import AsistenteNoContesta, Contestacion, PorOrden, leer_respuesta
-from incognito.juez import _parecido, _peor
+from incognito.juez import _peor, parecido
 from incognito.negocio import Dato, Negocio, desde_tabla
 from incognito.tapado import Tapador
 from incognito.visita import ILEGIBLE, Hecho
@@ -63,7 +63,7 @@ def test_las_cuotas_se_suman() -> None:
     ],
 )
 def test_parecido(valor: str, dicho: str, esperado: str) -> None:
-    assert _parecido(dicho, Dato("x", valor)) == esperado
+    assert parecido(dicho, Dato("x", valor)) == esperado
 
 
 @pytest.mark.parametrize(("moneda", "cita"), [("USD", "nos cuesta 350"), (None, "nos cuesta US$ 350")])

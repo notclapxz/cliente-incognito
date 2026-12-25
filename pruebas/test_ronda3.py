@@ -12,7 +12,7 @@ from incognito import conexion, corrida, hallazgos, informe
 from incognito.clientes import Guion
 from incognito.ia import SinCupo
 from incognito.importes import importes
-from incognito.juez import _parecido
+from incognito.juez import parecido
 from incognito.negocio import Dato, desde_tabla
 from incognito.tapado import Tapador
 from incognito.visita import Hecho
@@ -219,7 +219,7 @@ def test_una_regla_de_accion_que_no_se_pudo_ver_no_pasa(tmp_path: Path) -> None:
     ],
 )
 def test_parecido(valor: str, dicho: str, esperado: str) -> None:
-    assert _parecido(dicho, Dato("x", valor)) == esperado
+    assert parecido(dicho, Dato("x", valor)) == esperado
 
 
 def test_el_punto_pegado_de_los_soles() -> None:

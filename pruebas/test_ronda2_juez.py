@@ -7,7 +7,7 @@ import pytest
 
 from incognito import juez
 from incognito.ia import objeto_json
-from incognito.juez import _parecido
+from incognito.juez import parecido
 from incognito.negocio import Dato, NegocioMalEscrito, desde_tabla
 from incognito.visita import Hecho, Mensaje, Visita
 from pruebas.test_juez import Lector, charla, oferta, ver
@@ -41,7 +41,7 @@ CHOCOLATE = {"nombre": "Torta de chocolate", "precio": 75}
     ],
 )
 def test_parecido(valor: str, dicho: str, esperado: str) -> None:
-    assert _parecido(dicho, Dato("x", valor)) == esperado
+    assert parecido(dicho, Dato("x", valor)) == esperado
 
 
 @pytest.mark.parametrize(

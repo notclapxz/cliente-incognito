@@ -7,6 +7,7 @@ from incognito.importes import plano
 MESES = "enero febrero marzo abril mayo junio julio agosto setiembre octubre noviembre diciembre".split()  # noqa: SIM905
 EN_LETRAS = re.compile(rf"\b(\d{{1,2}}) (?:de )?({'|'.join(MESES)})\b(?: (?:del? )?(\d{{4}}))?")
 EN_CIFRAS = re.compile(r"\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}([/.-])\d{1,2}\1(?:\d{4}|\d{2}))\b")
+SIN_ANIO = re.compile(r"(?<![\d/.-])(\d{1,2})[/-](\d{1,2})(?![\d/-])")
 HORA = re.compile(r"\b\d{1,2}(?::\d{2})?\s?(?:am|pm|a\.? ?m\.?|p\.? ?m\.?|hs?|horas)\b|\b\d{1,2}:\d{2}\b")
 
 Fecha = tuple[int, int, int | None]
@@ -32,6 +33,16 @@ def fecha(texto: str) -> Fecha | None:
     if m := EN_LETRAS.search(t):
         return int(m[1]), MESES.index(m[2]) + 1, int(m[3]) if m[3] else None
     return None
+
+
+def fechas_de(texto: str) -> list[str]:
+    """Cada fecha que trae, suelta. «26/12», sin el año, también es una."""
+    t = _llano(texto)
+    salen = [m[0] for p in (EN_CIFRAS, EN_LETRAS) for m in p.finditer(t)]
+    for m in SIN_ANIO.finditer(EN_CIFRAS.sub(" ", t)):
+        if 1 <= int(m[1]) <= 31 and 1 <= int(m[2]) <= 12:
+            salen.append(f"{m[1]} de {MESES[int(m[2]) - 1]}")
+    return salen
 
 
 def es_solo_fecha(texto: str) -> bool:

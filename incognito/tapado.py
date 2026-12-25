@@ -91,7 +91,8 @@ def _es_de_alguien(grupos: Sequence[str], juntos: bool) -> bool:
     return max(largos) >= 6 and (n >= 12 or (juntos and n >= 10))
 
 
-DIA = re.compile(r"\b(?:el|hasta|dia|desde|del)\s$")  # «te llamamos el 26/12/26»
+# «Te llamamos el 26/12/26» es una fecha; «su fijo es el 23-10-67», no
+DIA = re.compile(r"(?<!\bes )(?<!\ben )\b(?:el|hasta|dia|desde|del)\s$")
 
 
 def _llano(texto: str) -> str:
@@ -193,6 +194,8 @@ CALLES = [
 ]
 NUMERO = r"(?:(?:n[°º]?|n\.o|nro|num|numero|no)[\W_]{0,3})?"
 SOLO_NUMERO = {"n", "nro", "num", "numero", "no"}
+# «A Lima, la torta está a 120»: ese 120 no es el de «Av. Lima 120»
+NO_ES_LA_CASA = r"\b(?:a|cuestan?|salen?|son|unos|unas|usd|por|factor|pagar|llega\w*)\b"
 PARTICULAS = {"de", "del", "la", "las", "los", "el", "san", "santa", "y", "da", "dos"}
 
 
@@ -252,13 +255,19 @@ def _otras_maneras(valor: str) -> list[re.Pattern[str]]:
             if not numero[0].isdigit() or not i or (not calle and palabras[0] not in CALLES[2]):
                 continue
             salen.append(_seguidas(palabras[: i + 1]))
+            if calle:  # «en el 455 de la avenida 28 de Julio»
+                de_la = _seguidas(palabras[:i]).pattern
+                salen.append(re.compile(rf"(?<!\d){_forma(numero)}(?: del?| en|,) (?:la |el )?{de_la}"))
             # «Gálvez 455», «Gálvez, en el N.º 455», «en el 455 de Gálvez». «El envío a Gálvez cuesta S/ 455», no
             for p in (p for p in calle if len(p) > 2 and not p.isdigit()):
                 casa = rf"(?<![\d.,/])(?<!/ ){_forma(numero)}(?!\w|[.,]\d| ?(?:soles|dolares))"
-                salen.append(re.compile(rf"(?<!\w){_forma(p)}(?!\w)[^\d!?\n]{{0,25}}?{casa}"))
-                salen.append(re.compile(rf"{casa} (?:de|en) (?:[a-z.]+ ){{0,2}}{_forma(p)}(?!\w)"))
+                salen.append(re.compile(rf"(?<!\w){_forma(p)}(?!\w)(?:(?!{NO_ES_LA_CASA})[^\d!?\n]){{0,25}}?{casa}"))
+                salen.append(re.compile(rf"{casa}(?: del?| en|,) (?:[a-z.]+ ){{0,3}}{_forma(p)}(?!\w)"))
     if m := re.search(r"\b(?:mz|mza|manzana)\W{1,3}(\w{1,3}(?:-\w{1,2})?)\W{1,4}(?:lt|lote)\W{1,3}(\w{1,4})\b", limpio):
-        salen.append(_seguidas(["mz", *m[1].split("-"), "lt", m[2]]))
+        manzana, lote = _seguidas(["mz", *m[1].split("-")]).pattern, _seguidas(["lt", m[2]]).pattern
+        medio = r"[\W_]{0,4}(?:(?:de la|y|en la|del) )?"
+        salen += [re.compile(manzana + medio + lote), re.compile(lote + medio + manzana)]
+        salen.append(_seguidas([*m[1].split("-"), m[2]]))  # «Santa Rosa F-12»
     nombre, arroba, _ = limpio.partition("@")
     if arroba and len(nombre) >= 6 and re.search(r"[\W\d_]", nombre):  # «rosa.mamani», sin el resto del correo
         salen.append(_seguidas(re.findall(r"[^\W_]+", nombre)))
@@ -310,7 +319,8 @@ class Tapador:
         self.del_archivo = [*self.patrones, *(p for v in textos if (p := _patron(v)))]
         self.del_archivo += [p for v in textos for p in _otras_maneras(v)]
 
-    def _tramos(self, texto: str) -> list[Tramo]:
+    def _tramos(self, texto: str, dichos: Sequence[str] = ()) -> list[Tramo]:
+        """`dichos`: frases que el juez ya reconoció como el dato de alguien, dicho de la manera que sea."""
         if self.apagado:
             return []
         t = plano(texto)
@@ -319,27 +329,29 @@ class Tapador:
         tramos += [(i, j, TAPA) for i, j in _numeros(texto)]
         sueltos = (m for p in self.apellidos for m in p.finditer(t))
         tramos += [(m.start(), m.end(), TAPA) for m in sueltos if texto[m.start()].isupper()]
+        enteras = (p for d in dichos if (p := _frase(d)))
+        tramos += [(m.start(), m.end(), TAPA) for p in enteras for m in p.finditer(texto)]
         if self.importes:
             tramos += [(i.inicio, i.fin, TAPA) for i in importes(texto) if any(i.puede_ser(v) for v in self.importes)]
         return _unidos(tramos)
 
-    def texto(self, texto: str) -> str:
+    def texto(self, texto: str, dichos: Sequence[str] = ()) -> str:
         """El texto sin los datos y sin caracteres que no se ven, que sirven para partir un número."""
         if self.apagado:
             return texto
         texto = INVISIBLES.sub("", texto)
-        return _poner(texto, self._tramos(texto), 0, len(texto))
+        return _poner(texto, self._tramos(texto, dichos), 0, len(texto))
 
-    def cita(self, cita: str, texto: str) -> str:
+    def cita(self, cita: str, texto: str, dichos: Sequence[str] = ()) -> str:
         """La cita como queda en el texto tapado. Si corta un teléfono por la mitad, se lleva la tapa entera."""
         if self.apagado:
             return cita
         texto = INVISIBLES.sub("", texto)
-        partes = [re.escape(p) for p in INVISIBLES.sub("", cita).split()]
-        m = re.search(r"\s+".join(partes), texto, re.IGNORECASE) if partes else None
+        frase = _frase(cita)
+        m = frase.search(texto) if frase else None
         if m is None:
-            return self.texto(cita)
-        tramos = self._tramos(texto)
+            return self.texto(cita, dichos)
+        tramos = self._tramos(texto, dichos)
         tocan = [(i, j) for i, j, _ in tramos if i < m.end() and j > m.start()]
         inicio = min([m.start(), *(i for i, _ in tocan)])
         fin = max([m.end(), *(j for _, j in tocan)])
@@ -358,6 +370,12 @@ class Tapador:
         # Si es un dato del archivo, puede ser justo lo que lo hizo caer
         libres = [(i, j, x) for i, j, x in ajenos if not any(a < j and b > i for a, b in del_archivo)]
         return _poner(texto, _unidos(libres), 0, len(texto))
+
+
+def _frase(cita: str) -> re.Pattern[str] | None:
+    """Una cita, dentro de su mensaje: puede llevar otros espacios."""
+    partes = [re.escape(p) for p in INVISIBLES.sub("", cita).split()]
+    return re.compile(r"\s+".join(partes), re.IGNORECASE) if partes else None
 
 
 def _unidos(tramos: Sequence[Tramo]) -> list[Tramo]:

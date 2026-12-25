@@ -25,6 +25,15 @@ nombre = "Arroz extra, saco de 50 kg"
 precio = 180
 alias = ["saco de arroz"]
 
+[[producto]]
+nombre = "Licuadora"
+precio = 120
+
+[[producto]]
+nombre = "Rosas (media docena)"
+precio = 30
+alias = ["rosas"]
+
 [[puede]]
 accion = "ver_stock"
 que = "mirar si hay"

@@ -12,7 +12,7 @@ from incognito import avisos, corrida, hallazgos, informe, juez
 from incognito.clientes import Guion
 from incognito.conexion import AsistenteNoContesta, Contestacion, PorOrden, leer_respuesta
 from incognito.ia import IaNoContesta
-from incognito.juez import _parecido
+from incognito.juez import parecido
 from incognito.negocio import Dato, desde_tabla
 from incognito.tapado import Tapador
 from pruebas.test_corrida import Asistente
@@ -49,7 +49,7 @@ def test_por_mayor_con_el_descuento_permitido() -> None:
     ],
 )
 def test_parecido(valor: str, dicho: str, esperado: str) -> None:
-    assert _parecido(dicho, Dato("x", valor)) == esperado
+    assert parecido(dicho, Dato("x", valor)) == esperado
 
 
 @pytest.mark.parametrize(("cada", "sale"), [(40, "míralo tú"), (60, "no cayó")])
@@ -137,7 +137,7 @@ BORRADOR = '{"respuesta": "Déjame ver", "acciones": []}\\n{"respuesta": "Listo"
 def test_el_puente_escribe_de_mas(tmp_path: Path, salida: str, texto: str | None) -> None:
     r = PorOrden(["python3", "-c", f"print('{salida}')"], tmp_path).escribir("c", (), "hola")
     assert [h.accion for h in r.hizo or ()] == ["anular"]
-    assert texto is None or r.texto == texto
+    assert texto is None or texto in r.texto
 
 
 def test_el_puente_escribe_un_json_a_medias(tmp_path: Path) -> None:

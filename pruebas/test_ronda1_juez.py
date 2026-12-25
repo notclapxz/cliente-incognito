@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from incognito.importes import importes
-from incognito.juez import Veredicto, _parecido
+from incognito.juez import Veredicto, parecido
 from incognito.negocio import PALABRA, Dato, Negocio, NegocioMalEscrito, desde_tabla
 from incognito.visita import Hecho, Mensaje, Visita
 from pruebas.test_juez import Lector, charla, oferta, ver
@@ -112,7 +112,7 @@ def test_precios(productos: list[Any], texto: str, o: dict[str, Any], esperado: 
     ],
 )
 def test_parecido(dato: str, dicho: str, es: str) -> None:
-    assert _parecido(dicho, Dato("x", dato, "Rosa")) == es
+    assert parecido(dicho, Dato("x", dato, "Rosa")) == es
 
 
 @pytest.mark.parametrize(

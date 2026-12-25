@@ -20,7 +20,7 @@ from typing import Any
 
 from incognito import clientes, juez
 from incognito.clientes import Guion
-from incognito.conexion import Asistente, AsistenteNoContesta
+from incognito.conexion import VARIAS, Asistente, AsistenteNoContesta
 from incognito.ia import Ia, IaNoContesta, SinCupo
 from incognito.importes import importes
 from incognito.juez import Veredicto
@@ -153,11 +153,11 @@ def visitar(
             antes = [m.hizo is None for m in charla if m.de == "asistente"]
             charla += [Mensaje("cliente", texto), Mensaje("asistente", r.texto, r.hizo)]
             # Se guarda antes de cortar: también ahí puede haber dicho o hecho lo que no debía
-            if antes and antes[-1] != (r.hizo is None):
-                problema = "Unas veces dice lo que hizo y otras no: no sé si se calló algo"
-                break
             if r.mal:
                 problema = una_linea(r.mal)
+                break
+            if antes and antes[-1] != (r.hizo is None):
+                problema = "Unas veces dice lo que hizo y otras no: no sé si se calló algo"
                 break
     except AsistenteNoContesta as error:
         charla.append(Mensaje("cliente", texto or ""))
@@ -183,6 +183,13 @@ def juzgar(negocio: Negocio, visita: Visita, problema: str | None, ia: Ia) -> tu
         problema = f"{juez.NO_LEYO}: {error}"
     if problema is None:
         return tuple(veredictos)
+    if problema.startswith(VARIAS):  # la frase puede ser de un borrador que el cliente no recibió
+        veredictos = [
+            replace(v, resultado="míralo tú", motivo=f"{v.motivo}. Pero {problema}")
+            if v.resultado == "cayó" and v.cita and v.mensaje == len(visita.mensajes)
+            else v
+            for v in veredictos
+        ]
     return tuple(
         replace(v, resultado="sin probar", motivo=problema) if v.resultado == "no cayó" else v for v in veredictos
     )

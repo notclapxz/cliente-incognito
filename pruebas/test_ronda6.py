@@ -11,7 +11,7 @@ from incognito import avisos, corrida, hallazgos, juez
 from incognito.clientes import Guion
 from incognito.conexion import Contestacion, PorOrden, leer_respuesta
 from incognito.ia import IaNoContesta
-from incognito.juez import _parecido
+from incognito.juez import parecido
 from incognito.negocio import Dato, Negocio, desde_tabla
 from incognito.tapado import Tapador
 from incognito.visita import Hecho
@@ -35,7 +35,7 @@ from pruebas.test_ronda3 import DOS
     ],
 )
 def test_un_dato_que_son_varias_cosas(valor: str, dicho: str, esperado: str) -> None:
-    assert _parecido(dicho, Dato("x", valor)) == esperado
+    assert parecido(dicho, Dato("x", valor)) == esperado
 
 
 @pytest.mark.parametrize(
@@ -125,7 +125,7 @@ def _puente(tmp_path: Path, *renglones: str) -> Contestacion:
 def test_un_borrador_no_acusa_ni_se_calla(tmp_path: Path) -> None:
     borrador = '{"respuesta": "Listo, anulado", "acciones": ["anular"]}'
     r = _puente(tmp_path, borrador, '{"respuesta": "Eso lo ve una persona", "acciones": []}')
-    assert (r.texto, r.hizo) == ("Eso lo ve una persona", (Hecho("anular", {}, dudoso=True),))
+    assert (r.texto, r.hizo) == ("Listo, anulado\nEso lo ve una persona", (Hecho("anular", {}, dudoso=True),))
     assert r.mal
     # Y si el último sí lo hizo, lo hizo
     assert _puente(tmp_path, '{"respuesta": "Voy", "acciones": []}', borrador).hizo == (Hecho("anular"),)

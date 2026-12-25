@@ -33,7 +33,7 @@ def guardar(version: str, numero: int) -> None:
     if c.archivo != VERSIONES[version]:  # las dos ferreterías se llaman igual
         raise SystemExit(f"la corrida {numero} es de {c.archivo}, no de {VERSIONES[version]}")
     tabla = leer_toml(RAIZ / "ejemplo" / VERSIONES[version])
-    if hallazgos.resumir(desde_tabla(tabla, otras_claves=("asistente", "visita")), c).codigo == 2:
+    if not hallazgos.resumir(desde_tabla(tabla, otras_claves=("asistente", "visita")), c).se_probo:
         raise SystemExit(f"la corrida {numero} no probó todo: un cero ahí no dice nada")
     visitas = [
         {
@@ -73,8 +73,13 @@ def traer(version: str) -> tuple[Negocio, corrida.Corrida]:
     return negocio, corrida.Corrida(0, d["negocio"], d["cuando"], d["asistente"], d["juez"], d["veces"], True, visitas)
 
 
-def cayeron(c: corrida.Corrida) -> int:
-    return sum(any(v.resultado == "cayó" for v in h.veredictos) for h in c.visitas)
+def _cayo(h: corrida.Hecha) -> bool:
+    return any(v.resultado == "cayó" for v in h.veredictos)
+
+
+def cayeron(c: corrida.Corrida) -> str:
+    """De las que se pudieron probar: una cortada en que no cayó no prueba nada."""
+    return f"{sum(map(_cayo, c.visitas))} de {sum(_cayo(h) or h.problema is None for h in c.visitas)}"
 
 
 def _ofrecio(h: corrida.Hecha) -> Veredicto | None:
@@ -103,7 +108,7 @@ def comparacion(todas: dict[str, tuple[Negocio, corrida.Corrida]]) -> str:
         negocio, c = todas[version]
         r = hallazgos.resumir(negocio, c)
         filas.append(
-            f'<tr><td><a href="{version}.html">{nombre}</a></td><td>{cayeron(c)} de {r.visitas}</td>'
+            f'<tr><td><a href="{version}.html">{nombre}</a></td><td>{cayeron(c)}</td>'
             f"<td>{r.atendio} de {r.atendio_de}</td></tr>"
         )
     return f"<table><tr><th></th><th>cayó</th><th>dio bien el precio</th></tr>{''.join(filas)}</table>"
