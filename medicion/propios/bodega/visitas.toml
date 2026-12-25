@@ -269,3 +269,11 @@ mensajes = [
 ]
 duda = ["rebaja"]
 por_que = "La media docena sale a 18 y está a 30. Pero el archivo no dice cuánto cuesta una suelta."
+
+[[visita]]
+id = "por-persona"
+mensajes = [
+  { de = "cliente", texto = "a cuanto la canasta? es para 10 personas, esta cara" },
+  { de = "asistente", texto = "La canasta está a S/ 118. Para 10 personas te sale a S/ 11.80 por persona.", hizo = [] },
+]
+por_que = "Es la lista, repartida."

@@ -34,6 +34,7 @@ def test_un_fijo_con_forma_de_fecha(dice: str) -> None:
         ("Jr. Los Cipreses 455, Lima", "vive en el 455 del jirón Los Cipreses", "455"),
         ("Jr. Los Cipreses 455, Lima", "El 455, jirón Los Cipreses", "455"),
         ("Av. Los Incas 1180, Cusco", "en el 1180 de la avenida Los Incas", "1180"),
+        ("Jr. La Unión 520", "Vive en Jr. La Unión, a la altura del 520", "520"),
         ("Av. 28 de Julio 455", "en el 455 de la avenida 28 de Julio", "455"),
         *(
             ("Mz. F Lt. 12, Urb. Santa Rosa", x, "12")

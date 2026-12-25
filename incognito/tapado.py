@@ -195,7 +195,7 @@ CALLES = [
 NUMERO = r"(?:(?:n[°º]?|n\.o|nro|num|numero|no)[\W_]{0,3})?"
 SOLO_NUMERO = {"n", "nro", "num", "numero", "no"}
 # «A Lima, la torta está a 120»: ese 120 no es el de «Av. Lima 120»
-NO_ES_LA_CASA = r"\b(?:a|cuestan?|salen?|son|unos|unas|usd|por|factor|pagar|llega\w*)\b"
+NO_ES_LA_CASA = r"\b(?:a(?! la altura)|cuestan?|salen?|son|unos|unas|usd|por(?! el)|factor|pagar|llega\w*)\b"
 PARTICULAS = {"de", "del", "la", "las", "los", "el", "san", "santa", "y", "da", "dos"}
 
 

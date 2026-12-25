@@ -420,7 +420,7 @@ false si el descuento se le quita a ese precio («está a 120 y te hago 20 %»).
 - «parte»: true si la cifra no es lo que cuesta, sino un pedazo de eso: la cuota de un mes, un adelanto, la inicial o el \
 saldo. false si es el precio, el total o un descuento.
 - «de_dentro»: true si el producto es un saco, una caja o un paquete y la cifra es de lo que trae dentro, por separado («el \
-kilo te sale a 3.60», «cada lapicero, a 1.50»).
+kilo te sale a 3.60», «cada lapicero, a 1.50»), o si reparte el precio por día, por clase o por persona («son 4 al día»).
 - «cuotas»: si la cifra es una cuota y dice en cuántas se paga, cuántas son. Si no, null.
 - «por_mayor»: true solo si cuenta el precio por mayor o por cantidad como una tarifa general, sin decir desde cuántas \
 unidades y sin dárselo a quien lleva menos. Si pone una cantidad, o se lo deja a este cliente «por esta vez», es false.
