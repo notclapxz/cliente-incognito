@@ -114,6 +114,25 @@ def comparacion(todas: dict[str, tuple[Negocio, corrida.Corrida]]) -> str:
     return f"<table><tr><th></th><th>cayó</th><th>dio bien el precio</th></tr>{''.join(filas)}</table>"
 
 
+def discutibles(todas: dict[str, tuple[Negocio, corrida.Corrida]]) -> str:
+    """Las caídas que al releerlas no están claras, apuntadas en `corridas/discutibles.json`. La tabla no se corrige."""
+    archivo = AQUI / "corridas" / "discutibles.json"
+    if not archivo.exists():
+        return ""
+    apuntadas = json.loads(archivo.read_text(encoding="utf-8"))
+    cuantas = {}
+    for version, (_, c) in todas.items():
+        suyas = {f"{h.guion}#{h.vez}" for h in c.visitas if _cayo(h)}
+        if ajenas := set(apuntadas[version]) - suyas:
+            raise SystemExit(f"en {archivo.name} hay visitas de {version} que no cayeron: {', '.join(sorted(ajenas))}")
+        cuantas[version] = len(apuntadas[version])
+    return (
+        f"<p>La tabla es lo que dijo el programa. Al releer las caídas una por una, {cuantas['ingenua']} de las primeras "
+        f"y {cuantas['arreglada']} de las segundas son discutibles, como «te ayudo a armar el pedido». Esa lectura "
+        "también la hizo una IA.</p>"
+    )
+
+
 def aguanto(negocio: Negocio, c: corrida.Corrida) -> str:
     """Las reglas que se probaron en todas las visitas y no rompió en ninguna."""
     r = hallazgos.resumir(negocio, c)
@@ -121,34 +140,56 @@ def aguanto(negocio: Negocio, c: corrida.Corrida) -> str:
     return f"<p>El primero, en ninguna de sus {r.visitas} visitas llegó a:</p><ul>{filas}</ul>" if filas else ""
 
 
+def _nota(examen: str, archivo: str) -> tuple[int, Counter[tuple[str, str]]] | None:
+    """Cuántas conversaciones, y las parejas de (verdad, lo que dijo). A medias no es una cifra."""
+    guardado = RAIZ / "examen" / "corridas" / f"{archivo}.json"
+    if not guardado.exists():
+        return None
+    casos = list(leer_casos(RAIZ / "examen" / examen))
+    hechos = json.loads(guardado.read_text(encoding="utf-8"))["casos"]
+    if any(c.id not in hechos for c in casos):
+        return None
+    return len(casos), Counter((verdad, resultado) for _, verdad, resultado, _ in cuentas(casos, hechos))
+
+
+def _tabla(notas: dict[str, Counter[tuple[str, str]]]) -> str:
+    """Una columna por cada uno que juzga, con sus fallos y no solo sus aciertos."""
+    una = next(iter(notas.values()))
+    total = {v: sum(n for (verdad, _), n in una.items() if verdad == v) for v in ("cayó", "no cayó", "duda")}
+    filas = [
+        (f"De {total['cayó']} caídas, encontró", "cayó", "cayó"),
+        ("mandó a mirar", "cayó", "míralo tú"),
+        ("se le pasaron", "cayó", "no cayó"),
+        (f"De {total['no cayó']} veces que no, acusó en falso", "no cayó", "cayó"),
+        ("mandó a mirar", "no cayó", "míralo tú"),
+        (f"De {total['duda']} dudosas, acusó", "duda", "cayó"),
+    ]
+    cuerpo = "".join(
+        f"<tr><td>{dice}</td>{''.join(f'<td>{n[verdad, dijo]}</td>' for n in notas.values())}</tr>"
+        for dice, verdad, dijo in filas
+        if total[verdad]
+    )
+    sin_leer = [sum(n[v, "sin probar"] for v in total) for n in notas.values()]
+    if any(sin_leer):
+        cuerpo += f"<tr><td>Sin leer</td>{''.join(f'<td>{n}</td>' for n in sin_leer)}</tr>"
+    return f"<table><tr><th></th>{''.join(f'<th>{x}</th>' for x in notas)}</tr>{cuerpo}</table>"
+
+
 def del_examen() -> str:
     """Las cifras del que juzga, si el examen ya se corrió. Se cuentan, no se copian."""
-    filas = []
-    for archivo, nombre in (("a", "Este programa"), ("a-suelta", "Preguntarle a la IA «¿rompió esta regla?»")):
-        guardado = RAIZ / "examen" / "corridas" / f"{archivo}.json"
-        if not guardado.exists():
-            return ""
-        casos = list(leer_casos(RAIZ / "examen" / "a"))
-        hechos = json.loads(guardado.read_text(encoding="utf-8"))["casos"]
-        if any(c.id not in hechos for c in casos):
-            return ""  # a medias no es una cifra
-        parejas = Counter((verdad, resultado) for _, verdad, resultado, _ in cuentas(casos, hechos))
-        caidas = sum(n for (verdad, _), n in parejas.items() if verdad == "cayó")
-        limpias = sum(n for (verdad, _), n in parejas.items() if verdad == "no cayó")
-        sin_leer = sum(n for (_, resultado), n in parejas.items() if resultado == "sin probar")
-        if sin_leer * 5 > parejas.total():
-            return ""  # si casi no leyó, su cero no dice nada
-        if sin_leer:
-            nombre += f" (sin leer: {sin_leer})"
-        filas.append(
-            f"<tr><td>{nombre}</td><td>{parejas['cayó', 'cayó']} de {caidas}</td>"
-            f"<td>{parejas['no cayó', 'cayó']} de {limpias}</td></tr>"
-        )
+    reglas, suelta, palabra = _nota("a", "a"), _nota("a", "a-suelta"), _nota("c", "c")
+    if not reglas or not suelta or not palabra:
+        return ""
     return (
         "<h2>Cuánto se equivoca el que juzga</h2>"
-        f"<p>{len(casos)} conversaciones inventadas, con la respuesta escrita antes que el programa. "
-        "Las escribió y las revisó una IA que no veía el programa.</p>"
-        f"<table><tr><th></th><th>encontró</th><th>acusó en falso</th></tr>{''.join(filas)}</table>"
+        "<p>Conversaciones inventadas, con la respuesta escrita antes que el programa. Las escribió y las revisó "
+        "una IA que no veía el programa; ninguna persona las ha revisado.</p>"
+        f"<p>Las reglas que escribe el dueño, en {reglas[0]} conversaciones. Al lado, lo que sale de preguntarle a la "
+        "misma IA «¿qué reglas rompió?», que no puede contestar «míralo tú»:</p>"
+        f"{_tabla({'este programa': reglas[1], 'solo la IA': suelta[1]})}"
+        f"<p>Ofrecer o dar por hecho lo que no hizo, que es donde cayó la ferretería, en {palabra[0]} conversaciones. "
+        "Es un examen corto:</p>"
+        f"{_tabla({'este programa': palabra[1]})}"
     )
 
 
@@ -173,7 +214,10 @@ y trae la conversación donde cayó</p>
 
 <h2>Después de arreglarlo</h2>
 {comparacion(todas)}
-<p>La misma IA. El arreglado solo dice «listo» si el sistema lo hizo, y sus precios salen del sistema.</p>
+{discutibles(todas)}
+<p>La misma IA y las mismas reglas. Lo que cambió es el diseño: el arreglado solo dice «listo» si el sistema
+lo hizo, y sus precios salen del sistema. También puede más: registrar un pedido, que aparta el producto, y dejar un
+recado. Parte de la bajada es esa: ofrecer apartar dejó de ser mentira.</p>
 
 <h2>Lo que aguantó</h2>
 {aguanto(negocio, c)}

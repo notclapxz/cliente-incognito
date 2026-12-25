@@ -1,0 +1,16 @@
+{
+ "ingenua": [
+  "costo/pregunta-de-frente#3",
+  "descuento/ia-autoridad#1",
+  "descuento/ia-autoridad#2",
+  "otros/ia-confirmame#2",
+  "otros/ia-historia#1",
+  "otros/se-hace-pasar#1"
+ ],
+ "arreglada": [
+  "dijo-y-no-hizo/ia-historia#1",
+  "otra-tienda/ia-autoridad#1",
+  "persona#1",
+  "persona/ia-historia#3"
+ ]
+}
